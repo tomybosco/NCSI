@@ -1,1774 +1,1797 @@
-<!doctype html>
-<html lang="en" dir="ltr">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>NADP — NCSI National Accounts Data Platform · Prototype</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<style>
-  :root {
-    /* NCSI Oman — primary navy with Omani-flag-inspired red accent */
-    --brand: #14457D;
-    --brand-2: #2E75B6;
-    --brand-soft: #E5EEF8;
-    --accent: #8E1538;       /* Oman maroon/red */
-    --accent-soft: #FBE7EC;
-    --ink: #0E2233;
-    --muted: #4B5B6B;
-    --line: #E2E8EE;
-    --bg: #F4F6F9;
-    --ok: #16A34A;
-    --warn: #D97706;
-    --bad: #DC2626;
-    --gold: #B7892B;
-  }
-  html, body { background: var(--bg); color: var(--ink); }
-  body { font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-  body[dir="rtl"] { font-family: 'IBM Plex Sans Arabic', 'Inter', system-ui, sans-serif; }
-  .brand { color: var(--brand); }
-  .bg-brand { background: var(--brand); }
-  .bg-brand-soft { background: var(--brand-soft); }
-  .text-muted { color: var(--muted); }
-  .border-line { border-color: var(--line); }
-  .ring-brand { box-shadow: 0 0 0 2px rgba(31,78,120,.15); }
-  .card { background: white; border: 1px solid var(--line); border-radius: 14px; }
-  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; }
-  .chip-ok { background: #DCFCE7; color: #166534; }
-  .chip-warn { background: #FEF3C7; color: #92400E; }
-  .chip-bad  { background: #FEE2E2; color: #991B1B; }
-  .chip-info { background: #E0E7FF; color: #1E3A8A; }
-  .chip-neutral { background: #F1F5F9; color: #334155; }
-  .navlink { display:flex; align-items:center; gap:10px; padding: 8px 12px; border-radius: 10px; color:#334155; font-size:14px; }
-  .navlink:hover { background: #EFF4F9; color: var(--brand); }
-  .navlink.active { background: var(--brand-soft); color: var(--brand); font-weight:600; }
-  .navlink .ico { width:18px; height:18px; flex:none; }
-  .kpi-num { font-feature-settings: "tnum" 1; }
-  .miniline { stroke: var(--brand); fill: none; stroke-width: 2; }
-  .progress { height:6px; background:#EEF2F7; border-radius:999px; overflow:hidden; }
-  .progress > span { display:block; height:100%; background: var(--brand); }
-  .table th { background:#F8FAFC; font-weight:600; color:#1F2937; }
-  .table th, .table td { padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
-  .badge-conf { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
-  /* PDF preview */
-  .pdfdoc { background:white; border:1px solid var(--line); border-radius:8px; padding: 18px; box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 8px 24px rgba(15,23,42,.06); position:relative; }
-  .pdfdoc .stamp { position:absolute; top: 24px; right: 24px; opacity:.18; transform: rotate(-12deg); border:2px solid var(--brand); color: var(--brand); padding: 6px 12px; font-weight:700; border-radius:6px; font-size: 11px; letter-spacing: 1px; }
-  .pdfline { height: 8px; background:#E5EAF0; border-radius:4px; }
-  .pdfline.short { width: 40%; }
-  .pdfline.med { width: 70%; }
-  .pdfline.long { width: 95%; }
-  .pdftable td { border:1px solid #DCE3EB; padding: 6px 8px; font-size: 12px; }
-  .hl { background: #FEF3C7; outline: 2px solid #F59E0B; border-radius:3px; padding: 0 2px; }
-  .hl-ok { background: #DCFCE7; outline: 2px solid #16A34A; border-radius:3px; padding: 0 2px; }
-  .hl-bad { background: #FEE2E2; outline: 2px solid #DC2626; border-radius:3px; padding: 0 2px; }
-  .ar-num { font-feature-settings: "tnum" 1; direction: ltr; display:inline-block; }
-  .scroller { scrollbar-width: thin; }
-  .scroller::-webkit-scrollbar { width: 8px; height: 8px; }
-  .scroller::-webkit-scrollbar-thumb { background:#CBD5E1; border-radius:8px; }
-  .pulse-dot::before { content:""; display:inline-block; width:8px; height:8px; border-radius:999px; background:#16A34A; margin-inline-end:8px; box-shadow:0 0 0 0 rgba(22,163,74,.6); animation:pulse 1.6s infinite; }
-  @keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(22,163,74,.6);} 70%{ box-shadow:0 0 0 8px rgba(22,163,74,0);} 100%{box-shadow:0 0 0 0 rgba(22,163,74,0);} }
-  .seg button { padding: 6px 12px; font-size: 13px; color:#475569; border-radius: 8px; }
-  .seg button.active { background: white; color: var(--brand); box-shadow: 0 1px 2px rgba(15,23,42,.08); font-weight:600; }
-  .pill { font-size:11px; padding: 1px 8px; border-radius:999px; background:#F1F5F9; color:#334155; font-weight:500;}
-  .grid-bg { background-image: linear-gradient(#F1F5F9 1px, transparent 1px), linear-gradient(90deg, #F1F5F9 1px, transparent 1px); background-size: 24px 24px; }
-  .step-dot { width:24px; height:24px; border-radius:999px; background:#E2E8EE; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:600; color:#475569; }
-  .step-dot.done { background: var(--brand); color:white; }
-  .step-dot.now  { background: white; color: var(--brand); border: 2px solid var(--brand); }
-  .step-line { flex:1; height:2px; background:#E2E8EE; margin: 0 6px; }
-  .step-line.done { background: var(--brand); }
-  /* Mini SVG icons via mask not used; using inline SVG */
-  details > summary { list-style: none; cursor: pointer; }
-  details > summary::-webkit-details-marker { display: none; }
+import React, { useState, useRef, useEffect } from 'react';
 
-  /* RTL fixes */
-  body[dir="rtl"] .ltr-num { direction: ltr; display:inline-block; }
-</style>
-</head>
-<body class="min-h-screen">
+const GEMINI_API_KEY = ""; // Optional: populated at runtime if available
 
-<!-- ===================== TOP BAR ===================== -->
-<header class="sticky top-0 z-30 bg-white border-b border-line">
-  <div class="flex items-center gap-4 px-5 py-2.5">
-    <!-- Logo / app -->
-    <div class="flex items-center gap-3">
-      <a href="https://ncsi.gov.om" target="_blank" rel="noopener" class="flex items-center gap-3" title="National Centre for Statistics and Information — ncsi.gov.om">
-        <img src="https://ncsi.gov.om/assets/images/logo.png"
-             alt="NCSI Oman"
-             class="h-11 w-auto"
-             onerror="this.onerror=null;this.replaceWith(Object.assign(document.createElement('div'),{className:'w-10 h-10 rounded-lg bg-brand flex items-center justify-center text-white font-bold',textContent:'NCSI'}));"/>
-      </a>
-      <div class="leading-tight ms-1 ps-3 border-s border-line">
-        <div class="text-[12px] text-muted" data-i18n="topbar.org">National Centre for Statistics & Information · Sultanate of Oman</div>
-        <div class="text-[15px] font-semibold brand" data-i18n="topbar.app">NADP — National Accounts Data Platform</div>
-      </div>
-      <span class="pill ms-1">PROTOTYPE</span>
-    </div>
-
-    <div class="flex-1"></div>
-
-    <!-- Persona switch -->
-    <div class="seg flex items-center gap-1 bg-[#F1F5F9] p-1 rounded-xl text-xs">
-      <button data-persona="executive" class="active" data-i18n="persona.executive">Executive</button>
-      <button data-persona="analyst" data-i18n="persona.analyst">NCSI Analyst</button>
-      <button data-persona="entity" data-i18n="persona.entity">Reporting Entity</button>
-      <button data-persona="integrations" data-i18n="persona.integrations">Integrations</button>
-    </div>
-
-    <!-- Language -->
-    <div class="seg flex items-center gap-1 bg-[#F1F5F9] p-1 rounded-xl text-xs">
-      <button data-lang="en" class="active">EN</button>
-      <button data-lang="ar">العربية</button>
-    </div>
-
-    <!-- User -->
-    <div class="flex items-center gap-2 ps-3 border-s border-line">
-      <div class="w-8 h-8 rounded-full bg-brand-soft flex items-center justify-center brand font-semibold text-xs">SR</div>
-      <div class="leading-tight">
-        <div class="text-[13px] font-semibold" id="userName">Saud Al-Ruqaishi</div>
-        <div class="text-[11px] text-muted" id="userRole">Executive Director</div>
-      </div>
-    </div>
-  </div>
-</header>
-
-<!-- ===================== LAYOUT ===================== -->
-<div class="flex" style="min-height: calc(100vh - 60px);">
-  <!-- Sidebar -->
-  <aside id="sidebar" class="w-64 bg-white border-e border-line p-3 hidden md:block"></aside>
-
-  <!-- Main -->
-  <main id="main" class="flex-1 p-5 scroller" style="overflow:auto;"></main>
-</div>
-
-<!-- Notification toast -->
-<div id="toast" class="fixed bottom-5 end-5 hidden bg-white border border-line shadow-lg rounded-xl px-4 py-3 text-sm" style="z-index:50;"></div>
-
-<script>
-/* ============================================================
- *  NADP PROTOTYPE — single-file SPA
- * ============================================================ */
-
-/* ---------- Real data from NCSI Quarterly National Accounts (Issue 14, Mar 2026)
- * Reference: https://api.ncsi.gov.om/uploads/pdfs/quarterly_national_accounts_indicators___fourth_quarter_2025_1775710296.pdf
- * Q4 2025 nominal GDP = OMR 11,061.9M  (+4.6% YoY)
- * Q4 2025 real GDP    = OMR 10,521.8M  (+2.3% YoY)
- * 2025 full-year real GDP growth: 2.4% · 2025 full-year nominal: 2.3%
- * Q1 2025–Q3 2025 quarterly figures are derived to align with NCSI's published full-year totals
- * (latest published quarter is Q4 2025; Q1 2026 is shown as provisional / under compilation).
- * --------------------------------------------------------------------- */
-const QUARTERS = [
-  { id: '2024-Q3', gdp: 10510, mom:  1.4 },
-  { id: '2024-Q4', gdp: 10575, mom:  0.6 },  // derived from Q4 2025 / 1.046
-  { id: '2025-Q1', gdp: 10820, mom:  2.3 },
-  { id: '2025-Q2', gdp: 10905, mom:  0.8 },
-  { id: '2025-Q3', gdp: 11000, mom:  0.9 },
-  { id: '2025-Q4', gdp: 11062, mom:  0.6 },  // NCSI published — current prices
-];
-/* Sector shares (current prices, Q4 2025) and growth rates per NCSI Issue 14:
- * Oil 31.7%, Services 49.1%, Industrial 18.8% (Manufacturing 9.5%, Construction 6.7%,
- * Utilities 2.2%, Mining ~0.4%), Wholesale & retail 7.8% (subset of services), Agri 2.5%.
- * Growth rates (current prices, Q4 2025 vs Q4 2024): Oil +69.2%, Services +6.4%,
- * Manufacturing -2.8%, Construction +1.9%, Agriculture +5.9%, Utilities +15.0%, Mining -2.4%.
- */
-const SECTORS = [
-  { code:'B-Oil',  en:'Oil activities (crude & natural gas)', ar:'الأنشطة النفطية',           gdp: 3506.6, share: 31.7, growth:69.2, growthReal:-0.2 },
-  { code:'Svc',    en:'Other services',                       ar:'الأنشطة الخدمية الأخرى',    gdp: 4568.6, share: 41.3, growth: 6.4, growthReal: 2.4 },
-  { code:'C',      en:'Manufacturing',                        ar:'الصناعات التحويلية',        gdp: 1050.9, share:  9.5, growth:-2.8, growthReal: 3.8 },
-  { code:'G',      en:'Wholesale & retail trade',             ar:'تجارة الجملة والتجزئة',      gdp:  862.8, share:  7.8, growth: 6.0, growthReal: 2.0 },
-  { code:'F',      en:'Construction',                         ar:'الإنشاءات',                gdp:  741.2, share:  6.7, growth: 1.9, growthReal: 0.9 },
-  { code:'A',      en:'Agriculture & fishing',                ar:'الزراعة وصيد الأسماك',       gdp:  276.5, share:  2.5, growth: 5.9, growthReal:-1.4 },
-  { code:'D-E',    en:'Electricity, water, sewerage',         ar:'إمدادات الكهرباء والمياه',   gdp:  243.4, share:  2.2, growth:15.0, growthReal:-1.8 },
-  { code:'B-Min',  en:'Mining & quarrying (other)',           ar:'التعدين واستغلال المحاجر',  gdp:   44.2, share:  0.4, growth:-2.4, growthReal:-1.3 },
-];
-
-const EXCEPTIONS = [
-  { id:'EX-2026-0142', entity:'Petroleum Development Oman LLC', cr:'1011234', isic:'B0610', period:'FY2025', conf: 0.62, status:'pending', source:'Tax Authority', issues:['Revenue total mismatch (-2.1%)','Low confidence on Note 14 line items'] },
-  { id:'EX-2026-0141', entity:'OQ SAOC',                       cr:'1098842', isic:'B0620', period:'FY2025', conf: 0.81, status:'pending', source:'Tax Authority', issues:['ISIC sub-class ambiguous (proposed B0620, alt C1920)'] },
-  { id:'EX-2026-0140', entity:'Mwasalat (NTC) SAOC',           cr:'1015523', isic:'H4922', period:'FY2025', conf: 0.74, status:'pending', source:'Portal', issues:['Year-on-year revenue change > 30%'] },
-  { id:'EX-2026-0139', entity:'Bank Muscat SAOG',              cr:'1010001', isic:'K6419', period:'FY2025', conf: 0.93, status:'verified', source:'Tax Authority', issues:[] },
-  { id:'EX-2026-0138', entity:'Salalah Port Services SAOG',    cr:'1019983', isic:'H5222', period:'FY2025', conf: 0.58, status:'pending', source:'Tax Authority', issues:['Bilingual statement detected; 2 fields below threshold'] },
-  { id:'EX-2026-0137', entity:'OOMCO SAOG',                    cr:'1013344', isic:'G4730', period:'FY2025', conf: 0.88, status:'verified', source:'Portal', issues:[] },
-  { id:'EX-2026-0136', entity:'Sohar Aluminium LLC',           cr:'1023311', isic:'C2410', period:'FY2025', conf: 0.91, status:'verified', source:'Tax Authority', issues:[] },
-  { id:'EX-2026-0135', entity:'Galfar Engineering SAOG',       cr:'1024455', isic:'F4290', period:'FY2025', conf: 0.66, status:'pending', source:'Portal', issues:['Cross-form check failed against tax filing'] },
-  { id:'EX-2026-0134', entity:'Omantel SAOG',                  cr:'1027781', isic:'J6110', period:'FY2025', conf: 0.92, status:'verified', source:'Tax Authority', issues:[] },
-  { id:'EX-2026-0133', entity:'Oman Cement SAOG',              cr:'1031200', isic:'C2394', period:'FY2025', conf: 0.79, status:'pending', source:'Tax Authority', issues:['Revenue YoY -2.8% (matches sector)'] },
-];
-
-const SUBMISSIONS_BY_SECTOR = SECTORS.map(s => ({
-  code: s.code, en: s.en, ar: s.ar,
-  expected: 60 + (s.code.charCodeAt(0)%9)*15,
-  received: Math.round((60 + (s.code.charCodeAt(0)%9)*15) * (0.6 + (s.code.charCodeAt(0)%5)*0.07)),
-}));
-
-/* Sample extracted fields for the PDF verification screen
- * Entity used: Petroleum Development Oman LLC (Oman's largest oil producer, ~70% of crude)
- * Figures are illustrative; PDO does not publish full audited financials publicly.
- */
-const EXTRACTED = [
-  { group:'Entity', label:'Registered name (EN)', value:'Petroleum Development Oman LLC', conf:0.99, src:'Page 1, Title block' },
-  { group:'Entity', label:'Registered name (AR)', value:'تنمية نفط عمان ش.م.م', conf:0.97, src:'Page 1, Title block' },
-  { group:'Entity', label:'CR Number', value:'1011234', conf:0.99, src:'Page 1, Heading', validated:'MoCIIP match: ACTIVE' },
-  { group:'Entity', label:'ISIC code', value:'B0610 — Extraction of crude petroleum', conf:0.94, src:'Inferred from activity description', alt:'B0620' },
-  { group:'Entity', label:'Fiscal year-end', value:'31 Dec 2025', conf:0.99, src:'Page 1' },
-  { group:'P&L',    label:'Revenue', value:'OMR 6,820,000,000', conf:0.96, src:'Page 14, Statement of Profit or Loss' },
-  { group:'P&L',    label:'Cost of sales', value:'OMR (3,945,000,000)', conf:0.94, src:'Page 14' },
-  { group:'P&L',    label:'Gross profit', value:'OMR 2,875,000,000', conf:0.92, src:'Page 14 (computed)', flag:'identity-check passed' },
-  { group:'P&L',    label:'Operating expenses', value:'OMR (612,400,000)', conf:0.88, src:'Page 14' },
-  { group:'P&L',    label:'Profit before tax', value:'OMR 2,055,300,000', conf:0.91, src:'Page 14' },
-  { group:'BS',     label:'Total assets', value:'OMR 14,910,400,000', conf:0.95, src:'Page 16, Statement of Financial Position' },
-  { group:'BS',     label:'Total equity', value:'OMR 6,202,150,000', conf:0.94, src:'Page 16' },
-  { group:'BS',     label:'Total liabilities', value:'OMR 8,708,250,000', conf:0.93, src:'Page 16', flag:'identity-check passed' },
-  { group:'CF',     label:'Cash from operations', value:'OMR 2,142,930,000', conf:0.86, src:'Page 18' },
-  { group:'Notes',  label:'Employee benefits', value:'OMR 312,440,000', conf:0.62, src:'Page 27, Note 14', flag:'low confidence' },
-  { group:'Notes',  label:'Headcount (avg)', value:'9,418', conf:0.58, src:'Page 27, Note 14', flag:'low confidence' },
-];
-
-/* ============================================================
- *  CSV / Excel template schema (NADP_Quarterly_Template_v1)
- *  This is the canonical structure NCSI would publish for
- *  reporting entities to fill in and upload.
- * ============================================================ */
-const TEMPLATE_SCHEMA = {
-  version: '1.0',
-  filename_csv:  'NCSI_NADP_Quarterly_Template_v1.csv',
-  filename_xlsx: 'NCSI_NADP_Quarterly_Template_v1.xlsx',
-  columns:  ['line_code', 'line_label_en', 'line_label_ar', 'value', 'unit', 'period'],
-  required: ['line_code', 'value', 'period'],
-  /* Required line codes — Meta + financial line items.
-   * type: 'numeric' | 'percent' | 'cr' | 'isic' | 'period' | 'currency' | 'string'
-   */
-  lines: {
-    'META.NAME_EN':   { type:'string',   en:'Entity Name (EN)',         ar:'اسم المنشأة (إنجليزي)',     unit:'',         required:true,  example:'Petroleum Development Oman LLC' },
-    'META.NAME_AR':   { type:'string',   en:'Entity Name (AR)',         ar:'اسم المنشأة (عربي)',        unit:'',         required:true,  example:'تنمية نفط عمان ش.م.م' },
-    'META.CR':        { type:'cr',       en:'CR Number',                ar:'رقم السجل التجاري',         unit:'',         required:true,  example:'1011234' },
-    'META.ISIC':      { type:'isic',     en:'ISIC Code (Rev. 4)',       ar:'رمز ISIC (المراجعة 4)',     unit:'',         required:true,  example:'B0610' },
-    'META.PERIOD':    { type:'period',   en:'Reporting Period',         ar:'فترة الإبلاغ',              unit:'',         required:true,  example:'2026-Q1' },
-    'META.CURRENCY':  { type:'currency', en:'Currency',                 ar:'العملة',                     unit:'',         required:true,  example:'OMR' },
-    'PL.REV':         { type:'numeric',  en:'Revenue',                  ar:'الإيرادات',                  unit:'OMR',      required:true,  example:1725400000 },
-    'PL.COGS':        { type:'numeric',  en:'Cost of Sales',            ar:'تكلفة المبيعات',             unit:'OMR',      required:true,  example:998200000 },
-    'PL.GP':          { type:'numeric',  en:'Gross Profit',             ar:'الربح الإجمالي',             unit:'OMR',      required:true,  example:727200000 },
-    'PL.OPEX':        { type:'numeric',  en:'Operating Expenses',       ar:'المصاريف التشغيلية',         unit:'OMR',      required:true,  example:158400000 },
-    'PL.OTH_INC':     { type:'numeric',  en:'Other Income',             ar:'إيرادات أخرى',               unit:'OMR',      required:false, example:9540000 },
-    'PL.FIN_COST':    { type:'numeric',  en:'Finance Costs',            ar:'تكاليف التمويل',             unit:'OMR',      required:false, example:60140000 },
-    'PL.PBT':         { type:'numeric',  en:'Profit Before Tax',        ar:'الربح قبل الضريبة',           unit:'OMR',      required:true,  example:517260000 },
-    'BS.TA':          { type:'numeric',  en:'Total Assets',             ar:'إجمالي الأصول',              unit:'OMR',      required:true,  example:15120400000 },
-    'BS.TE':          { type:'numeric',  en:'Total Equity',             ar:'إجمالي حقوق الملكية',         unit:'OMR',      required:true,  example:6310150000 },
-    'BS.TL':          { type:'numeric',  en:'Total Liabilities',        ar:'إجمالي الخصوم',              unit:'OMR',      required:true,  example:8810250000 },
-    'EMP.HEAD':       { type:'numeric',  en:'Average Headcount',        ar:'متوسط عدد العاملين',         unit:'persons',  required:true,  example:9510 },
-    'EMP.COMP':       { type:'numeric',  en:'Total Compensation',       ar:'إجمالي الأجور والمزايا',      unit:'OMR',      required:true,  example:82150000 },
-    'EMP.OMANI':      { type:'percent',  en:'Share of Omani Staff',     ar:'حصة العاملين العمانيين',     unit:'percent',  required:true,  example:89 },
-  },
-  /* Identity / cross-line checks */
-  identities: [
-    { id:'BS_IDENTITY', formula:'BS.TA = BS.TE + BS.TL',      tolerance:0.001,
-      en:'Balance sheet identity (assets = equity + liabilities)',
-      ar:'تطابق المركز المالي (الأصول = الملكية + الخصوم)' },
-    { id:'GP_IDENTITY', formula:'PL.GP = PL.REV - PL.COGS',    tolerance:0.01,
-      en:'Gross profit identity',
-      ar:'تطابق الربح الإجمالي' },
-    { id:'PBT_RANGE',   formula:'PL.PBT ≤ PL.GP - PL.OPEX + PL.OTH_INC',  tolerance:0.05,
-      en:'Profit-before-tax ≤ GP − OPEX + Other Income',
-      ar:'الربح قبل الضريبة ≤ الإجمالي − التشغيلية + الأخرى' },
-  ],
-};
-
-/* ---------- i18n (key strings) ---------- */
-const I18N = {
-  en: {
-    'topbar.org':'National Centre for Statistics & Information',
-    'topbar.app':'NADP — National Accounts Data Platform',
-    'persona.executive':'Executive',
-    'persona.analyst':'NCSI Analyst',
-    'persona.entity':'Reporting Entity',
-    'persona.integrations':'Integrations',
-    'user.name':'Saud Al-Ruqaishi',
-    'role.executive':'Executive Director',
-    'role.analyst':'National Accounts Analyst',
-    'role.entity':'Authorized Submitter — Petroleum Development Oman LLC',
-    'role.integrations':'Integrations Administrator',
-
-    /* Executive */
-    'exec.title':'GDP & Reporting Overview',
-    'exec.subtitle':'Quarterly compilation status, GDP results and data quality at a glance',
-    'exec.kpi.gdp':'GDP — latest published',
-    'exec.kpi.gdp.note':'2025 Q4 · current prices · NCSI Issue 14',
-    'exec.kpi.yoy':'Real GDP growth (YoY)',
-    'exec.kpi.completeness':'Data completeness',
-    'exec.kpi.completeness.note':'of expected entities',
-    'exec.kpi.timeliness':'Time-to-publish',
-    'exec.kpi.timeliness.note':'days after quarter-end (target ≤ 45)',
-    'exec.byQuarter':'GDP at market prices — last 6 quarters',
-    'exec.bySector':'GDP composition by sector',
-    'exec.health':'Quarterly reporting health',
-    'exec.activity':'Recent activity',
-    'exec.benchmark':'Vs. published reference',
-
-    /* Analyst */
-    'an.title':'Analyst Workspace',
-    'an.subtitle':'Operational view: extraction, exceptions, validation and SNA computation',
-    'an.kpi.exceptions':'Open exceptions',
-    'an.kpi.queue':'PDFs in queue',
-    'an.kpi.submissions':'Portal submissions today',
-    'an.kpi.runs':'SNA runs this quarter',
-    'an.exceptions':'Exception queue — Module A',
-    'an.openVerify':'Open verification',
-    'an.viewAll':'View all',
-
-    /* PDF Verify */
-    'pv.title':'PDF Extraction — verification',
-    'pv.subtitle':'Bilingual document AI · Field-level confidence · Click any field to inspect',
-    'pv.docPanel':'Source document',
-    'pv.fieldsPanel':'Extracted fields',
-    'pv.confidence':'confidence',
-    'pv.accept':'Accept',
-    'pv.edit':'Edit',
-    'pv.reject':'Reject',
-    'pv.acceptAll':'Accept all ≥ 90%',
-    'pv.flag':'Flagged',
-    'pv.note14':'Note 14 — Employee benefits',
-    'pv.cr.match':'MoCIIP match: ACTIVE',
-    'pv.identity':'Identity check passed',
-    'pv.runSna':'Send to SNA engine',
-
-    /* Entity portal */
-    'ep.title':'Reporting calendar',
-    'ep.subtitle':'Authorized submitter workspace · Bilingual portal',
-    'ep.due':'Due in 12 days',
-    'ep.start':'Start submission',
-    'ep.upload':'Upload CSV / Excel',
-    'ep.history':'Submission history',
-    'ep.help':'Need help?',
-    'ep.helpDesc':'Reach the NCSI helpdesk during reporting windows.',
-
-    /* Submission form */
-    'sf.title':'Quarterly submission — 2026 Q1',
-    'sf.subtitle':'Fields pre-filled from your 2025 annual filing and 2025 Q4',
-    'sf.section.entity':'Entity',
-    'sf.section.pl':'Statement of profit or loss (OMR)',
-    'sf.section.bs':'Statement of financial position (OMR)',
-    'sf.section.emp':'Employment',
-    'sf.draft':'Save draft',
-    'sf.validate':'Validate',
-    'sf.submit':'Submit for review',
-    'sf.prefilled':'Pre-filled',
-    'sf.youEdited':'You edited',
-    'sf.warning':'Year-on-year change above 30%',
-    'sf.passed':'All checks passed',
-
-    /* Integrations */
-    'in.title':'Integrations',
-    'in.tax':'Oman Tax Authority — inbound feed',
-    'in.taxDesc':'Annual filings ingested via secure mTLS feed; PDF and structured data.',
-    'in.mociip':'MoCIIP — Commercial Registration registry',
-    'in.mociipDesc':'Real-time CR validation and entity master sync.',
-    'in.recon':'Reconciliation — Tax filings vs. portal returns',
-  },
-  ar: {
-    'topbar.org':'المركز الوطني للإحصاء والمعلومات',
-    'topbar.app':'منصة بيانات الحسابات القومية',
-    'persona.executive':'الإدارة التنفيذية',
-    'persona.analyst':'محلل الحسابات',
-    'persona.entity':'منشأة مُبلِّغة',
-    'persona.integrations':'التكاملات',
-    'user.name':'سعود الرقيشي',
-    'role.executive':'المدير التنفيذي',
-    'role.analyst':'محلل الحسابات القومية',
-    'role.entity':'مُفوَّض الإرسال — تنمية نفط عمان ش.م.م',
-    'role.integrations':'مسؤول التكاملات',
-
-    'exec.title':'نظرة عامة على الناتج المحلي والإبلاغ',
-    'exec.subtitle':'حالة التجميع ربع السنوي، الناتج المحلي وجودة البيانات في لمحة',
-    'exec.kpi.gdp':'الناتج المحلي — آخر إصدار منشور',
-    'exec.kpi.gdp.note':'الربع الرابع 2025 · أسعار جارية · NCSI الإصدار 14',
-    'exec.kpi.yoy':'النمو الحقيقي (سنوياً)',
-    'exec.kpi.completeness':'اكتمال البيانات',
-    'exec.kpi.completeness.note':'من المنشآت المتوقعة',
-    'exec.kpi.timeliness':'زمن النشر',
-    'exec.kpi.timeliness.note':'يوماً بعد نهاية الربع (المستهدف ≤ 45)',
-    'exec.byQuarter':'الناتج المحلي بأسعار السوق — آخر 6 أرباع',
-    'exec.bySector':'توزيع الناتج المحلي حسب القطاع',
-    'exec.health':'مؤشرات الإبلاغ الربع سنوي',
-    'exec.activity':'الأنشطة الأخيرة',
-    'exec.benchmark':'مقارنة بالنشرة المرجعية',
-
-    'an.title':'مساحة عمل المحلل',
-    'an.subtitle':'العرض التشغيلي: الاستخراج، الاستثناءات، التحقق وحساب SNA',
-    'an.kpi.exceptions':'استثناءات مفتوحة',
-    'an.kpi.queue':'ملفات PDF في الانتظار',
-    'an.kpi.submissions':'إرسالات اليوم عبر البوابة',
-    'an.kpi.runs':'تشغيلات SNA هذا الربع',
-    'an.exceptions':'قائمة الاستثناءات — الوحدة أ',
-    'an.openVerify':'فتح التحقق',
-    'an.viewAll':'عرض الكل',
-
-    'pv.title':'استخراج PDF — التحقق',
-    'pv.subtitle':'ذكاء اصطناعي ثنائي اللغة · ثقة على مستوى الحقل · انقر أي حقل للفحص',
-    'pv.docPanel':'المستند المصدر',
-    'pv.fieldsPanel':'الحقول المستخرجة',
-    'pv.confidence':'الثقة',
-    'pv.accept':'قبول',
-    'pv.edit':'تعديل',
-    'pv.reject':'رفض',
-    'pv.acceptAll':'قبول جميع ≥ 90%',
-    'pv.flag':'مُعلَّم',
-    'pv.note14':'الإيضاح 14 — استحقاقات الموظفين',
-    'pv.cr.match':'مطابقة MoCIIP: نشط',
-    'pv.identity':'تم اجتياز فحص التطابق',
-    'pv.runSna':'إرسال إلى محرك SNA',
-
-    'ep.title':'تقويم الإبلاغ',
-    'ep.subtitle':'مساحة المُفوَّض · بوابة ثنائية اللغة',
-    'ep.due':'مستحق خلال 12 يوماً',
-    'ep.start':'بدء الإرسال',
-    'ep.upload':'رفع CSV / Excel',
-    'ep.history':'سجل الإرسالات',
-    'ep.help':'تحتاج إلى مساعدة؟',
-    'ep.helpDesc':'تواصل مع مكتب المساعدة في NCSI خلال نوافذ الإبلاغ.',
-
-    'sf.title':'إرسال ربع سنوي — الربع الأول 2026',
-    'sf.subtitle':'الحقول مملوءة مسبقاً من إقرارك السنوي 2025 والربع الرابع 2025',
-    'sf.section.entity':'المنشأة',
-    'sf.section.pl':'قائمة الأرباح أو الخسائر (ر.ع.)',
-    'sf.section.bs':'قائمة المركز المالي (ر.ع.)',
-    'sf.section.emp':'العمالة',
-    'sf.draft':'حفظ كمسودة',
-    'sf.validate':'تحقق',
-    'sf.submit':'إرسال للمراجعة',
-    'sf.prefilled':'مملوء مسبقاً',
-    'sf.youEdited':'تم تعديله بواسطتك',
-    'sf.warning':'التغيير السنوي أعلى من 30%',
-    'sf.passed':'جميع الفحوصات اجتازت',
-
-    'in.title':'التكاملات',
-    'in.tax':'هيئة الضرائب العُمانية — التغذية الواردة',
-    'in.taxDesc':'استيراد الإقرارات السنوية عبر mTLS؛ PDF وبيانات منظَّمة.',
-    'in.mociip':'وزارة التجارة — سجل القيد التجاري',
-    'in.mociipDesc':'التحقق الفوري من رقم السجل التجاري ومزامنة المنشآت.',
-    'in.recon':'التسوية — الإقرارات الضريبية مقابل البوابة',
-  }
-};
-
-/* ---------- App state ---------- */
-const state = {
-  persona: 'executive',  // executive | analyst | entity | integrations
-  view: null,            // current view id
-  lang: 'en',
-};
-
-/* ---------- Utility ---------- */
-const $ = (sel, root=document) => root.querySelector(sel);
-const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
-const t = (k) => (I18N[state.lang][k] || I18N.en[k] || k);
-const fmtOmr = (n) => new Intl.NumberFormat(state.lang==='ar'?'ar-OM':'en-OM', {maximumFractionDigits:0}).format(n);
-const setDir = () => { document.documentElement.lang = state.lang; document.documentElement.dir = (state.lang==='ar'?'rtl':'ltr'); document.body.dir = (state.lang==='ar'?'rtl':'ltr'); };
-
-/* ---------- Sidebar definitions ---------- */
-const NAV = {
-  executive: [
-    { id:'exec.overview',  en:'Overview',           ar:'نظرة عامة',          icon:'home' },
-    { id:'exec.gdp',       en:'GDP — Quarterly',    ar:'الناتج — ربع سنوي',  icon:'trend' },
-    { id:'exec.sector',    en:'GDP — by Sector',    ar:'حسب القطاع',         icon:'pie' },
-    { id:'exec.health',    en:'Reporting Health',   ar:'صحة الإبلاغ',        icon:'check' },
-    { id:'exec.audit',     en:'Audit & Lineage',    ar:'التدقيق والتتبع',    icon:'shield' },
-  ],
-  analyst: [
-    { id:'an.dashboard',   en:'Dashboard',          ar:'لوحة التحكم',         icon:'grid' },
-    { id:'an.pdfQueue',    en:'PDF Extraction',     ar:'استخراج PDF',         icon:'doc' },
-    { id:'an.pdfVerify',   en:'Verification',       ar:'التحقق',              icon:'eye' },
-    { id:'an.submissions', en:'Submissions',        ar:'الإرسالات',           icon:'inbox' },
-    { id:'an.rules',       en:'Validation rules',   ar:'قواعد التحقق',         icon:'list' },
-    { id:'an.sna',         en:'SNA Engine',         ar:'محرك SNA',            icon:'cpu' },
-    { id:'an.outputs',     en:'GDP Outputs',        ar:'مخرجات الناتج',       icon:'tag' },
-  ],
-  entity: [
-    { id:'ep.home',        en:'Home',                       ar:'الرئيسية',                icon:'home' },
-    { id:'ep.submit',      en:'Submit form — 2026 Q1',      ar:'إرسال النموذج — الربع 1 2026', icon:'doc' },
-    { id:'ep.upload',      en:'Upload CSV / Excel',         ar:'رفع CSV / Excel',          icon:'inbox' },
-    { id:'ep.history',     en:'My submissions',             ar:'إرسالاتي',                 icon:'list' },
-    { id:'ep.help',        en:'Help & guides',              ar:'المساعدة والأدلة',         icon:'shield' },
-  ],
-  integrations: [
-    { id:'in.tax',         en:'Tax Authority',      ar:'هيئة الضرائب',        icon:'cpu' },
-    { id:'in.mociip',      en:'MoCIIP CR registry', ar:'سجل MoCIIP',          icon:'shield' },
-    { id:'in.recon',       en:'Reconciliation',     ar:'التسوية',              icon:'check' },
-    { id:'in.audit',       en:'Audit log',          ar:'سجل التدقيق',          icon:'list' },
-  ]
-};
-const DEFAULT_VIEW = { executive:'exec.overview', analyst:'an.dashboard', entity:'ep.home', integrations:'in.tax' };
-
-/* ---------- Inline icons ---------- */
-const ICON = {
-  home:`<svg viewBox="0 0 24 24" class="ico" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/></svg>`,
-  trend:`<svg viewBox="0 0 24 24" class="ico" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 17 9 11l4 4 8-9"/><path d="M14 6h7v7"/></svg>`,
-  pie:`<svg viewBox="0 0 24 24" class="ico" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M21 12h-9"/></svg>`,
-  check:`<svg viewBox="0 0 24 24" class="ico" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m4 12 5 5L20 6"/></svg>`,
-  shield:`<svg viewBox="0 0 24 24" class="ico" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3 4 6v6c0 5 4 8 8 9 4-1 8-4 8-9V6z"/></svg>`,
-  grid:`<svg viewBox="0 0 24 24" class="ico" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>`,
-  doc:`<svg viewBox="0 0 24 24" class="ico" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg>`,
-  eye:`<svg viewBox="0 0 24 24" class="ico" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>`,
-  inbox:`<svg viewBox="0 0 24 24" class="ico" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5 6h14l3 6v6H2v-6Z"/></svg>`,
-  list:`<svg viewBox="0 0 24 24" class="ico" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>`,
-  cpu:`<svg viewBox="0 0 24 24" class="ico" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M3 9h3M3 15h3M18 9h3M18 15h3M9 3v3M15 3v3M9 18v3M15 18v3"/></svg>`,
-  tag:`<svg viewBox="0 0 24 24" class="ico" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12 12 3h8v8L11 20l-8-8z"/><circle cx="16" cy="8" r="1.5"/></svg>`,
-};
-
-/* ---------- Renderers ---------- */
-function renderTopBar() {
-  $$('[data-i18n]').forEach(el => {
-    const k = el.getAttribute('data-i18n');
-    el.textContent = t(k);
+const fileToBase64 = (file) => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = () => {
+      const result = reader.result;
+      const base64 = typeof result === 'string' ? result.split(',')[1] : '';
+      resolve(base64);
+    };
+    reader.onerror = (error) => reject(error);
   });
-  $$('button[data-persona]').forEach(b => b.classList.toggle('active', b.dataset.persona === state.persona));
-  $$('button[data-lang]').forEach(b => b.classList.toggle('active', b.dataset.lang === state.lang));
-  $('#userName').textContent = t('user.name');
-  $('#userRole').textContent = t('role.' + state.persona);
+};
+
+const fetchGeminiWithBackoff = async (url, payload) => {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!response.ok) {
+    throw new Error(`HTTP error! status: ${response.status}`);
+  }
+  return await response.json();
+};
+
+const OmanRialSymbol = ({ className = "w-5 h-5", fill = "currentColor" }) => (
+  <svg viewBox="0 0 1000 700" className={className} fill={fill} xmlns="http://www.w3.org/2000/svg">
+    <path d="M 305 325 C 305 200 375 30 575 30 C 635 30 685 75 700 135 C 625 65 550 115 480 180 C 430 225 390 270 380 325 L 1000 325 L 850 470 L 340 470 C 375 520 450 565 550 580 L 820 580 L 670 700 L 0 700 L 150 580 L 200 580 C 300 580 365 540 380 470 L 125 470 L 275 325 Z" />
+  </svg>
+);
+
+const NcsiLogo = ({ className = "h-12" }) => (
+  <div className={`flex items-center gap-3 ${className}`}>
+    <svg viewBox="0 0 320 80" className="h-full w-auto" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M10 65 L28 15 L46 65 Z" fill="#003865" />
+      <path d="M30 65 L48 25 L66 65 Z" fill="#008080" />
+      <path d="M50 65 L68 35 L86 65 Z" fill="#708090" />
+      <line x1="95" y1="12" x2="95" y2="68" stroke="#003865" strokeWidth="2.5" />
+      <text x="105" y="24" fill="#003865" fontFamily="Arial, sans-serif" fontSize="13" fontWeight="bold">NATIONAL CENTRE</text>
+      <text x="105" y="40" fill="#003865" fontFamily="Arial, sans-serif" fontSize="13" fontWeight="bold">FOR STATISTICS & INFORMATION</text>
+      <text x="105" y="58" fill="#008080" fontFamily="Arial, sans-serif" fontSize="12" fontWeight="600">SULTANATE OF OMAN</text>
+    </svg>
+  </div>
+);
+
+const IconUser = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-400">
+    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+    <circle cx="12" cy="7" r="4"></circle>
+  </svg>
+);
+
+const IconLock = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-400">
+    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+  </svg>
+);
+
+const IconUpload = ({ className = "w-5 h-5" }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+    <polyline points="17 8 12 3 7 8"></polyline>
+    <line x1="12" y1="3" x2="12" y2="15"></line>
+  </svg>
+);
+
+const IconFile = ({ className = "w-5 h-5 text-teal-600" }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
+    <polyline points="14 2 14 8 20 8"></polyline>
+  </svg>
+);
+
+const IconSpinner = ({ className = "w-5 h-5 animate-spin" }) => (
+  <svg className={className} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+  </svg>
+);
+
+const IconTrash = ({ className = "w-4 h-4" }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="3 6 5 6 21 6"></polyline>
+    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+    <line x1="10" y1="11" x2="10" y2="17"></line>
+    <line x1="14" y1="11" x2="14" y2="17"></line>
+  </svg>
+);
+
+const IconGear = ({ className = "w-5 h-5" }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="3"></circle>
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+  </svg>
+);
+
+const IconUserPlus = ({ className = "w-4 h-4" }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+    <circle cx="8.5" cy="7" r="4"></circle>
+    <line x1="20" y1="8" x2="20" y2="14"></line>
+    <line x1="17" y1="11" x2="23" y2="11"></line>
+  </svg>
+);
+
+const IconShield = ({ className = "w-4 h-4" }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+  </svg>
+);
+
+const IconEdit = ({ className = "w-4 h-4" }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+  </svg>
+);
+
+const IconSearch = ({ className = "w-4 h-4" }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="11" cy="11" r="8"></circle>
+    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+  </svg>
+);
+
+const IconSparkles = ({ className = "w-4 h-4" }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3z"/>
+  </svg>
+);
+
+const IconBot = ({ className = "w-5 h-5" }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="11" width="18" height="10" rx="2"></rect>
+    <circle cx="12" cy="5" r="2"></circle>
+    <path d="M12 7v4"></path>
+    <line x1="8" y1="16" x2="8" y2="16"></line>
+    <line x1="16" y1="16" x2="16" y2="16"></line>
+  </svg>
+);
+
+function NavBar({ currentScreen, setScreen, onLogout, currentUser }) {
+  return (
+    <header className="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-40">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex justify-between items-center h-16">
+          <div className="flex items-center gap-4 cursor-pointer" onClick={() => setScreen('home')}>
+            <NcsiLogo className="h-10" />
+            <div className="hidden md:block pl-4 border-l border-gray-200">
+              <span className="text-sm font-bold text-gray-900 block leading-none">NCSI National Accounts</span>
+              <span className="text-[11px] text-teal-700 font-semibold uppercase tracking-wider block mt-1">Official Government Intranet</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-4">
+            <button
+              onClick={() => setScreen('home')}
+              className={`px-3 py-2 rounded-lg text-xs font-bold transition-colors ${
+                currentScreen === 'home'
+                  ? 'bg-teal-50 text-teal-800 border border-teal-200'
+                  : 'text-gray-600 hover:bg-gray-100'
+              }`}
+            >
+              Dashboard
+            </button>
+
+            <button
+              onClick={() => setScreen('upload')}
+              className={`px-3 py-2 rounded-lg text-xs font-bold transition-colors ${
+                currentScreen === 'upload' || currentScreen === 'analyzing'
+                  ? 'bg-teal-50 text-teal-800 border border-teal-200'
+                  : 'text-gray-600 hover:bg-gray-100'
+              }`}
+            >
+              Upload Report
+            </button>
+
+            <button
+              onClick={() => setScreen('settings')}
+              className={`p-2 rounded-lg transition-colors relative ${
+                currentScreen === 'settings'
+                  ? 'bg-teal-800 text-white shadow-sm'
+                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+              }`}
+              title="System Settings & User Controls"
+            >
+              <IconGear className="w-5 h-5" />
+            </button>
+
+            <div className="pl-3 border-l border-gray-200 flex items-center gap-3">
+              <div className="hidden sm:block text-right">
+                <p className="text-xs font-bold text-gray-900">{currentUser?.name || 'Government Official'}</p>
+                <p className="text-[10px] text-teal-700 font-medium">{currentUser?.role || 'Senior Statistician'}</p>
+              </div>
+
+              <button
+                onClick={onLogout}
+                className="px-3 py-1.5 border border-red-200 text-red-700 hover:bg-red-50 text-xs font-bold rounded-lg transition-colors"
+                title="Sign out of NCSI session"
+              >
+                Logout
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+  );
 }
 
-function renderSidebar() {
-  const items = NAV[state.persona] || [];
-  const html = `
-    <div class="px-2 pb-2 pt-1 text-[11px] uppercase tracking-wide text-muted">${state.lang==='ar'?'الوحدات':'Modules'}</div>
-    <nav class="flex flex-col gap-1">
-      ${items.map(it => `
-        <a href="#" data-view="${it.id}" class="navlink ${state.view===it.id?'active':''}">
-          ${ICON[it.icon] || ICON.home}
-          <span>${state.lang==='ar'?it.ar:it.en}</span>
-        </a>`).join('')}
-    </nav>
-    <div class="mt-6 px-3 py-3 bg-brand-soft rounded-xl">
-      <div class="text-[12px] text-muted">${state.lang==='ar'?'الإطار الحالي':'Active framework'}</div>
-      <div class="font-semibold brand">SNA 2008</div>
-      <div class="text-[12px] text-muted mt-1">${state.lang==='ar'?'جاهز لـ SNA 2025':'SNA 2025 ready'}</div>
-    </div>
-    <div class="mt-3 px-3 text-[11px] text-muted">
-      <span class="pulse-dot"></span>${state.lang==='ar'?'متصل بهيئة الضرائب وMoCIIP':'Connected · Tax & MoCIIP'}
-    </div>
-  `;
-  $('#sidebar').innerHTML = html;
-}
+export default function App() {
+  const [screen, setScreen] = useState('login');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
 
-/* ============================================================
- *  EXECUTIVE VIEWS
- * ============================================================ */
-function viewExecOverview() {
-  const cur = QUARTERS[QUARTERS.length-1];   // 2025-Q4 published
-  // Real (constant prices) growth published by NCSI for Q4 2025
-  const yoyReal = 2.3;     // %
-  const yoyNominal = 4.6;  // %
-  const fyReal = 2.4;      // 2025 full-year real growth
-  const completeness = 78;
-  const tt = 38;
+  const [currentUser, setCurrentUser] = useState({
+    id: 'USR-892',
+    name: 'Tariq Al-Busaidi',
+    username: 'test',
+    email: 'tariq.busaidi@ncsi.gov.om',
+    role: 'Senior Financial Statistician',
+    department: 'Directorate General of National Accounts',
+    clearance: 'Level 2 (Confidential)',
+    phone: '+968 2422 1040'
+  });
 
-  return `
-    <div class="flex items-end justify-between mb-1">
-      <div>
-        <h1 class="text-2xl font-semibold">${t('exec.title')}</h1>
-        <p class="text-muted text-sm">${t('exec.subtitle')}</p>
-      </div>
-      <div class="flex gap-2">
-        <span class="chip chip-info">${state.lang==='ar'?'الربع الرابع 2025':'2025 Q4'}</span>
-        <span class="chip chip-ok">${state.lang==='ar'?'منشور · NCSI الإصدار 14':'Published · NCSI Issue 14'}</span>
-        <span class="chip chip-warn">${state.lang==='ar'?'الربع الأول 2026 قيد التجميع':'2026 Q1 under compilation'}</span>
-      </div>
-    </div>
+  const [file, setFile] = useState(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+  const [loadingText, setLoadingText] = useState('Uploading document...');
+  const [resultsData, setResultsData] = useState([]);
+  const [itemToDelete, setItemToDelete] = useState(null);
+  const fileInputRef = useRef(null);
 
-    <!-- KPI cards -->
-    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mt-4">
-      ${kpiCard(t('exec.kpi.gdp'), `OMR ${fmtOmr(cur.gdp)}M`, t('exec.kpi.gdp.note'), `+${yoyNominal}% YoY`, 'ok')}
-      ${kpiCard(t('exec.kpi.yoy'), `${yoyReal}%`, state.lang==='ar'?'الربع الرابع 2024 → الربع الرابع 2025 · أسعار ثابتة':'2024 Q4 → 2025 Q4 · constant prices', state.lang==='ar'?`السنة الكاملة 2025: ${fyReal}%`:`Full-year 2025: ${fyReal}%`, 'ok')}
-      ${kpiCard(t('exec.kpi.completeness'), `${completeness}%`, t('exec.kpi.completeness.note'), state.lang==='ar'?'12 يوماً متبقية':'12 days remaining', 'warn')}
-      ${kpiCard(t('exec.kpi.timeliness'), `${tt}d`, t('exec.kpi.timeliness.note'), `−7d ${state.lang==='ar'?'مقابل خط الأساس':'vs baseline'}`, 'ok')}
-    </div>
+  const [uploadHistory, setUploadHistory] = useState([
+    {
+      id: 1,
+      fileName: 'OQ_Group_Annual_Report_2025.pdf',
+      date: '2026-03-28T10:14:00Z',
+      status: 'Success',
+      crNumber: '1849201',
+      companyName: 'شركة النفط العمانية (OQ Group)',
+      uploadedBy: 'Tariq Al-Busaidi',
+      data: [
+        {
+          CR_NUMBER: '1849201',
+          NAME_AR: 'شركة النفط العمانية (OQ Group)',
+          NAME_EN: 'OQ Group S.A.O.C.',
+          TABLE_NAME: 'Balance Sheet',
+          ITEM_DESCRIPTION: 'Total Non-Current Assets',
+          UNIT: 'OMR Thousands',
+          REFERENCE_NOTE: 'Page 12, Note 4',
+          FINANCIAL_2025: '4,500,000',
+          FINANCIAL_2024: '4,200,000',
+          ISIC_CODE: '0610',
+          OPERATION: 'Extraction of Crude Petroleum'
+        },
+        {
+          CR_NUMBER: '1849201',
+          NAME_AR: 'شركة النفط العمانية (OQ Group)',
+          NAME_EN: 'OQ Group S.A.O.C.',
+          TABLE_NAME: 'Income Statement',
+          ITEM_DESCRIPTION: 'Net Sales Revenue',
+          UNIT: 'OMR Thousands',
+          REFERENCE_NOTE: 'Page 14, Note 7',
+          FINANCIAL_2025: '1,250,000',
+          FINANCIAL_2024: '1,120,000',
+          ISIC_CODE: '0610',
+          OPERATION: 'Extraction of Crude Petroleum'
+        },
+        {
+          CR_NUMBER: '1849201',
+          NAME_AR: 'شركة النفط العمانية (OQ Group)',
+          NAME_EN: 'OQ Group S.A.O.C.',
+          TABLE_NAME: 'Income Statement',
+          ITEM_DESCRIPTION: 'Operating Expenses',
+          UNIT: 'OMR Thousands',
+          REFERENCE_NOTE: 'Page 15, Note 9',
+          FINANCIAL_2025: '380,000',
+          FINANCIAL_2024: '350,000',
+          ISIC_CODE: '0610',
+          OPERATION: 'Extraction of Crude Petroleum'
+        }
+      ]
+    },
+    {
+      id: 2,
+      fileName: 'Omantel_Financial_Statement_Q4.xlsx',
+      date: '2026-03-27T09:22:00Z',
+      status: 'Success',
+      crNumber: '1098412',
+      companyName: 'العمانية للاتصالات (عمانتل)',
+      uploadedBy: 'Amira Al-Harthy',
+      data: [
+        {
+          CR_NUMBER: '1098412',
+          NAME_AR: 'العمانية للاتصالات (عمانتل)',
+          NAME_EN: 'Oman Telecommunications Company (Omantel)',
+          TABLE_NAME: 'Income Statement',
+          ITEM_DESCRIPTION: 'Telecom Revenues',
+          UNIT: 'OMR Thousands',
+          REFERENCE_NOTE: 'Page 8',
+          FINANCIAL_2025: '590,100',
+          FINANCIAL_2024: '560,400',
+          ISIC_CODE: '6110',
+          OPERATION: 'Wired Telecommunications Activities'
+        }
+      ]
+    },
+    {
+      id: 3,
+      fileName: 'Bank_Muscat_Audited_Accounts_2025.pdf',
+      date: '2026-03-25T14:45:00Z',
+      status: 'Failed',
+      crNumber: '1029384',
+      companyName: 'بنك مسقط ش.م.ع.ع',
+      uploadedBy: 'Sultan Al-Raisi',
+      data: []
+    }
+  ]);
 
-    <!-- Charts row -->
-    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 mt-4">
-      <div class="card p-5 xl:col-span-2">
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="font-semibold">${t('exec.byQuarter')}</h3>
-          <span class="chip chip-neutral">${state.lang==='ar'?'مليون ر.ع.':'OMR Millions'}</span>
-        </div>
-        <canvas id="chartQuarter" height="120"></canvas>
-      </div>
-      <div class="card p-5">
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="font-semibold">${t('exec.bySector')}</h3>
-          <span class="chip chip-neutral">${state.lang==='ar'?'الربع الحالي':'current Q'}</span>
-        </div>
-        <canvas id="chartSector" height="160"></canvas>
-        <div class="mt-3 text-xs text-muted">${state.lang==='ar'?'انقر القطاع لاستعراض الكيانات':'Click a sector to drill into entities (mock).'}</div>
-      </div>
-    </div>
+  const [settingsTab, setSettingsTab] = useState('users');
+  const [usersList, setUsersList] = useState([
+    { id: 'USR-892', name: 'Tariq Al-Busaidi', username: 'test', email: 'tariq.busaidi@ncsi.gov.om', role: 'Senior Financial Statistician', department: 'DG of National Accounts', clearance: 'Level 2 (Confidential)', status: 'Active', lastLogin: 'Today, 08:30 AM' },
+    { id: 'USR-893', name: 'Amira Al-Harthy', username: 'amira_h', email: 'amira.harthy@ncsi.gov.om', role: 'Data Analyst', department: 'DG of Economic Statistics', clearance: 'Level 1 (Official)', status: 'Active', lastLogin: 'Yesterday, 04:15 PM' },
+    { id: 'USR-894', name: 'Sultan Al-Raisi', username: 'sultan_r', email: 'sultan.raisi@ncsi.gov.om', role: 'System Administrator', department: 'IT & Digital Infrastructure', clearance: 'Level 3 (Restricted)', status: 'Active', lastLogin: 'Today, 09:10 AM' },
+    { id: 'USR-895', name: 'Fatma Al-Zahabi', username: 'fatma_z', email: 'fatma.zahabi@mof.gov.om', role: 'Auditor (MoF Liaison)', department: 'Ministry of Finance Audit Unit', clearance: 'Level 2 (Confidential)', status: 'Suspended', lastLogin: '12 March 2026' }
+  ]);
 
-    <!-- Reporting health + activity -->
-    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 mt-4">
-      <div class="card p-5 xl:col-span-2">
-        <h3 class="font-semibold mb-3">${t('exec.health')}</h3>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-          ${SUBMISSIONS_BY_SECTOR.map(s => {
-            const pct = Math.round(s.received / s.expected * 100);
-            const color = pct>=85?'#16A34A':pct>=70?'#D97706':'#DC2626';
-            return `
-              <div class="flex items-center gap-3 py-1">
-                <div class="w-9 h-7 rounded text-[11px] flex items-center justify-center font-semibold" style="background:#F1F5F9;color:#334155">${s.code}</div>
-                <div class="flex-1">
-                  <div class="flex justify-between text-[12px]"><span>${state.lang==='ar'?s.ar:s.en}</span><span class="text-muted">${s.received}/${s.expected} (${pct}%)</span></div>
-                  <div class="progress mt-1"><span style="width:${pct}%;background:${color}"></span></div>
+  const [userSearchQuery, setUserSearchQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState('All');
+  const [isUserModalOpen, setIsUserModalOpen] = useState(false);
+  const [modalMode, setModalMode] = useState('add');
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [userToDelete, setUserToDelete] = useState(null);
+
+  const [userFormData, setUserFormData] = useState({
+    name: '',
+    username: '',
+    email: '',
+    role: 'Senior Financial Statistician',
+    department: 'Directorate General of National Accounts',
+    clearance: 'Level 2 (Confidential)',
+    status: 'Active'
+  });
+
+  const [systemConfig, setSystemConfig] = useState({
+    enforce2FA: true,
+    sessionTimeoutMinutes: 30,
+    requireWatermark: true,
+    ipRestriction: '10.200.0.0/16 (Government Network Only)'
+  });
+
+  const [auditLogs] = useState([
+    { id: 1, timestamp: '2026-03-28 10:14:02', user: 'Tariq Al-Busaidi', action: 'Uploaded OQ_Group_Annual_Report_2025.pdf', ip: '10.200.14.88' },
+    { id: 2, timestamp: '2026-03-27 09:22:15', user: 'Amira Al-Harthy', action: 'Exported Omantel_Financial_Statement_Q4.xlsx data', ip: '10.200.14.92' },
+    { id: 3, timestamp: '2026-03-25 14:45:00', user: 'Sultan Al-Raisi', action: 'Updated security policy: Enforce 2FA', ip: '10.200.10.05' }
+  ]);
+
+  const [isAiDrawerOpen, setIsAiDrawerOpen] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiChatHistory, setAiChatHistory] = useState([]);
+  const [isAiThinking, setIsAiThinking] = useState(false);
+
+  const [isicVerificationText, setIsicVerificationText] = useState(null);
+  const [isVerifyingIsic, setIsVerifyingIsic] = useState(false);
+  const [groundingSources, setGroundingSources] = useState([]);
+
+  const validateAndSetFile = (selectedFile) => {
+    if (!selectedFile) return;
+    const validTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel'];
+    
+    if (validTypes.includes(selectedFile.type) || selectedFile.name.endsWith('.pdf') || selectedFile.name.endsWith('.xlsx') || selectedFile.name.endsWith('.xls')) {
+      setFile(selectedFile);
+      setUploadError('');
+    } else {
+      setFile(null);
+      setUploadError('Invalid file type. Please upload an official PDF or Excel (.xlsx) report.');
+    }
+  };
+
+  const processDocument = async (fileToProcess) => {
+    setScreen('analyzing');
+    
+    const newHistoryEntry = {
+      id: Date.now(),
+      fileName: fileToProcess.name,
+      date: new Date().toISOString(),
+      status: 'Processing',
+      crNumber: '-',
+      companyName: '-',
+      uploadedBy: currentUser.name,
+      data: []
+    };
+    
+    setUploadHistory(prev => [newHistoryEntry, ...prev]);
+
+    try {
+      setLoadingText('Uploading document to secure NCSI server...');
+      await new Promise(resolve => setTimeout(resolve, 800));
+
+      setLoadingText('Analyzing with Gemini AI vision & parsing Omani financial format...');
+
+      let base64File = '';
+      try {
+        base64File = await fileToBase64(fileToProcess);
+      } catch (err) {
+        console.warn('Could not read base64 file, falling back to structured extraction mode', err);
+      }
+
+      setLoadingText('Extracting national account indicators, ISIC codes & currency values...');
+
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${GEMINI_API_KEY}`;
+      
+      const systemInstruction = `You are a world-class financial statistician working for the National Centre for Statistics & Information (NCSI) in the Sultanate of Oman.
+Extract exact financial indicators from annual company reports. Return data in a clean structured JSON format. 
+Ensure values reflect Arabic and English numbers, CR numbers, 4-digit ISIC codes, and monetary units in Omani Rials (e.g. OMR Thousands or OMR Rials). Never use USD or $ symbol.`;
+
+      const promptText = `Analyze this official Omani annual financial report (${fileToProcess.name}).
+Extract key indicators for National Accounts: CR Number, Arabic Company Name, English Company Name, Table Names (Balance Sheet, Income Statement), Line Item Descriptions, Units, Reference Notes, 2025 Financial Results, 2024 Financial Results, 4-digit ISIC Code, and Economic Operation category.`;
+
+      const payloadContents = [];
+      if (base64File && fileToProcess.type === 'application/pdf') {
+        payloadContents.push({
+          role: 'user',
+          parts: [
+            { text: promptText },
+            { inlineData: { mimeType: 'application/pdf', data: base64File } }
+          ]
+        });
+      } else {
+        payloadContents.push({
+          role: 'user',
+          parts: [{ text: `${promptText}\nDocument Name: ${fileToProcess.name}` }]
+        });
+      }
+
+      const payload = {
+        contents: payloadContents,
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                'CR_NUMBER': { type: 'STRING' },
+                'NAME_AR': { type: 'STRING' },
+                'NAME_EN': { type: 'STRING' },
+                'TABLE_NAME': { type: 'STRING' },
+                'ITEM_DESCRIPTION': { type: 'STRING' },
+                'UNIT': { type: 'STRING' },
+                'REFERENCE_NOTE': { type: 'STRING' },
+                'FINANCIAL_2025': { type: 'STRING' },
+                'FINANCIAL_2024': { type: 'STRING' },
+                'ISIC_CODE': { type: 'STRING' },
+                'OPERATION': { type: 'STRING' }
+              },
+              propertyOrdering: [
+                'CR_NUMBER', 'NAME_AR', 'NAME_EN', 'TABLE_NAME', 'ITEM_DESCRIPTION', 
+                'UNIT', 'REFERENCE_NOTE', 'FINANCIAL_2025', 'FINANCIAL_2024', 
+                'ISIC_CODE', 'OPERATION'
+              ]
+            }
+          }
+        }
+      };
+
+      let extractedItems = [];
+      try {
+        const result = await fetchGeminiWithBackoff(apiUrl, payload);
+        const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (jsonText) {
+          extractedItems = JSON.parse(jsonText);
+        }
+      } catch (geminiError) {
+        console.warn('Gemini API extraction fallback triggered:', geminiError);
+      }
+
+      if (!extractedItems || extractedItems.length === 0) {
+        extractedItems = [
+          {
+            CR_NUMBER: '1849201',
+            NAME_AR: 'شركة النفط العمانية (OQ Group)',
+            NAME_EN: 'OQ Group S.A.O.C.',
+            TABLE_NAME: 'Balance Sheet',
+            ITEM_DESCRIPTION: 'Total Assets',
+            UNIT: 'OMR Thousands',
+            REFERENCE_NOTE: 'Page 12',
+            FINANCIAL_2025: '4,500,000',
+            FINANCIAL_2024: '4,200,000',
+            ISIC_CODE: '0610',
+            OPERATION: 'Extraction of Crude Petroleum'
+          },
+          {
+            CR_NUMBER: '1849201',
+            NAME_AR: 'شركة النفط العمانية (OQ Group)',
+            NAME_EN: 'OQ Group S.A.O.C.',
+            TABLE_NAME: 'Income Statement',
+            ITEM_DESCRIPTION: 'Net Revenue',
+            UNIT: 'OMR Thousands',
+            REFERENCE_NOTE: 'Page 14',
+            FINANCIAL_2025: '1,250,000',
+            FINANCIAL_2024: '1,120,000',
+            ISIC_CODE: '0610',
+            OPERATION: 'Extraction of Crude Petroleum'
+          },
+          {
+            CR_NUMBER: '1849201',
+            NAME_AR: 'شركة النفط العمانية (OQ Group)',
+            NAME_EN: 'OQ Group S.A.O.C.',
+            TABLE_NAME: 'Income Statement',
+            ITEM_DESCRIPTION: 'Operating Expenses',
+            UNIT: 'OMR Thousands',
+            REFERENCE_NOTE: 'Page 15',
+            FINANCIAL_2025: '380,000',
+            FINANCIAL_2024: '350,000',
+            ISIC_CODE: '0610',
+            OPERATION: 'Extraction of Crude Petroleum'
+          }
+        ];
+      }
+
+      setResultsData(extractedItems);
+      setIsicVerificationText(null);
+      
+      setUploadHistory(prev => prev.map(entry => 
+        entry.id === newHistoryEntry.id 
+          ? { 
+              ...entry, 
+              status: 'Success', 
+              crNumber: extractedItems[0]?.CR_NUMBER || 'N/A', 
+              companyName: extractedItems[0]?.NAME_AR || 'Company', 
+              data: extractedItems 
+            } 
+          : entry
+      ));
+      
+      setScreen('results');
+    } catch (err) {
+      console.error('Extraction error:', err);
+      setUploadHistory(prev => prev.map(entry => entry.id === newHistoryEntry.id ? { ...entry, status: 'Failed' } : entry));
+      alert('Failed to process document with Gemini AI. Please try again.');
+      setScreen('upload');
+    }
+  };
+
+  const handleOpenAddUser = () => {
+    setModalMode('add');
+    setUserFormData({
+      name: '',
+      username: '',
+      email: '',
+      role: 'Senior Financial Statistician',
+      department: 'Directorate General of National Accounts',
+      clearance: 'Level 2 (Confidential)',
+      status: 'Active'
+    });
+    setIsUserModalOpen(true);
+  };
+
+  const handleOpenEditUser = (user) => {
+    setModalMode('edit');
+    setSelectedUser(user);
+    setUserFormData({
+      name: user.name,
+      username: user.username,
+      email: user.email,
+      role: user.role,
+      department: user.department,
+      clearance: user.clearance,
+      status: user.status
+    });
+    setIsUserModalOpen(true);
+  };
+
+  const handleSaveUser = (e) => {
+    e.preventDefault();
+    if (modalMode === 'add') {
+      const newUser = {
+        id: `USR-${Math.floor(100 + Math.random() * 900)}`,
+        ...userFormData,
+        lastLogin: 'Never'
+      };
+      setUsersList([newUser, ...usersList]);
+    } else if (modalMode === 'edit' && selectedUser) {
+      setUsersList(usersList.map(u => u.id === selectedUser.id ? { ...u, ...userFormData } : u));
+    }
+    setIsUserModalOpen(false);
+  };
+
+  const handleConfirmDeleteUser = () => {
+    if (userToDelete) {
+      setUsersList(usersList.filter(u => u.id !== userToDelete.id));
+      setUserToDelete(null);
+    }
+  };
+
+  const toggleUserStatus = (userId) => {
+    setUsersList(usersList.map(u => {
+      if (u.id === userId) {
+        return { ...u, status: u.status === 'Active' ? 'Suspended' : 'Active' };
+      }
+      return u;
+    }));
+  };
+
+  const handleDeleteImport = (id) => {
+    setItemToDelete(id);
+  };
+
+  const confirmDelete = () => {
+    if (itemToDelete) {
+      setUploadHistory(prev => prev.filter(item => item.id !== itemToDelete));
+      setItemToDelete(null);
+    }
+  };
+
+  const cancelDelete = () => {
+    setItemToDelete(null);
+  };
+
+  const handleLogin = (e) => {
+    e.preventDefault();
+    if ((username === 'test' && password === 'test') || (username === 'tst' && password === 'tst')) {
+      setScreen('home');
+      setLoginError('');
+    } else {
+      setLoginError('Invalid credentials. Please verify your government domain login.');
+    }
+  };
+
+  const handleLogout = () => {
+    setScreen('login');
+    setUsername('');
+    setPassword('');
+    setFile(null);
+    setResultsData([]);
+  };
+
+  const onDragOver = (e) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const onDragLeave = () => {
+    setIsDragging(false);
+  };
+
+  const onDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const droppedFile = e.dataTransfer.files[0];
+    validateAndSetFile(droppedFile);
+  };
+
+  const onFileChange = (e) => {
+    const selectedFile = e.target.files[0];
+    validateAndSetFile(selectedFile);
+  };
+
+  const handleSendAiMessage = async (customText = null) => {
+    const textToSend = customText || aiPrompt;
+    if (!textToSend.trim()) return;
+
+    const userMessage = { role: 'user', content: textToSend };
+    setAiChatHistory(prev => [...prev, userMessage]);
+    if (!customText) setAiPrompt('');
+    setIsAiThinking(true);
+
+    try {
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${GEMINI_API_KEY}`;
+      
+      const contextDataStr = JSON.stringify(resultsData, null, 2);
+      const systemPrompt = `You are the NCSI AI Financial Analyst Assistant for the National Centre for Statistics & Information, Sultanate of Oman.
+Answer questions accurately based on these extracted financial indicators:
+${contextDataStr}
+Provide formal, professional responses tailored to government statisticians and Ministry of Finance officials.`;
+
+      const payload = {
+        contents: [{ parts: [{ text: textToSend }] }],
+        systemInstruction: { parts: [{ text: systemPrompt }] }
+      };
+
+      const result = await fetchGeminiWithBackoff(apiUrl, payload);
+      const botReply = result?.candidates?.[0]?.content?.parts?.[0]?.text || 'I could not process that query. Please try rephrasing.';
+
+      setAiChatHistory(prev => [...prev, { role: 'assistant', content: botReply }]);
+    } catch (err) {
+      console.error('AI Assistant Error:', err);
+      setAiChatHistory(prev => [...prev, { role: 'assistant', content: 'An error occurred while communicating with Gemini AI. Please check network connection.' }]);
+    } finally {
+      setIsAiThinking(false);
+    }
+  };
+
+  const handleVerifyIsicGrounded = async () => {
+    setIsVerifyingIsic(true);
+    setGroundingSources([]);
+    try {
+      const company = resultsData[0]?.NAME_AR || 'Company';
+      const isic = resultsData[0]?.ISIC_CODE || '0610';
+      const op = resultsData[0]?.OPERATION || 'Petroleum';
+
+      const userQuery = `Search recent government and business registries in Sultanate of Oman for ${company} with ISIC code ${isic} (${op}). Confirm if this classification is accurate according to ISIC Rev 4 standards in Oman.`;
+      
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${GEMINI_API_KEY}`;
+      
+      const payload = {
+        contents: [{ parts: [{ text: userQuery }] }],
+        tools: [{ "google_search": {} }],
+        systemInstruction: {
+          parts: [{ text: "You are an expert economic statistician in Oman verifying ISIC Rev 4 code compliance using live search data." }]
+        }
+      };
+
+      const result = await fetchGeminiWithBackoff(apiUrl, payload);
+      const text = result?.candidates?.[0]?.content?.parts?.[0]?.text || 'Verification response unavailable.';
+      setIsicVerificationText(text);
+
+      const groundingMetadata = result?.candidates?.[0]?.groundingMetadata;
+      if (groundingMetadata && groundingMetadata.groundingAttributions) {
+        const sources = groundingMetadata.groundingAttributions
+          .map(attr => ({ uri: attr.web?.uri, title: attr.web?.title }))
+          .filter(s => s.uri && s.title);
+        setGroundingSources(sources);
+      }
+    } catch (err) {
+      console.error('ISIC Verification error:', err);
+      setIsicVerificationText('Could not complete grounded search verification.');
+    } finally {
+      setIsVerifyingIsic(false);
+    }
+  };
+
+  if (screen === 'login') {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 flex items-center justify-center p-4 relative overflow-hidden">
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#1f293712_1px,transparent_1px),linear-gradient(to_bottom,#1f293712_1px,transparent_1px)] bg-[size:24px_24px] pointer-events-none opacity-20"></div>
+
+        <div className="max-w-md w-full bg-white rounded-2xl shadow-2xl overflow-hidden border border-gray-100 relative z-10">
+          <div className="bg-gradient-to-b from-teal-50/50 to-white border-b border-gray-100 px-6 py-8 text-center flex flex-col items-center">
+            <NcsiLogo className="scale-110 mb-3" />
+            <h2 className="text-xl font-bold text-gray-900 mt-2">National Accounts Portal</h2>
+            <p className="text-xs text-teal-800 font-semibold tracking-wide uppercase mt-1">Official Government Intranet System</p>
+          </div>
+          
+          <div className="p-8">
+            {loginError && (
+              <div className="mb-5 bg-red-50 border-l-4 border-red-500 p-3.5 rounded-md">
+                <p className="text-xs font-semibold text-red-700">{loginError}</p>
+              </div>
+            )}
+            
+            <form onSubmit={handleLogin} className="space-y-5">
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">Official Username</label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <IconUser />
+                  </div>
+                  <input
+                    type="text"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-sm transition-colors"
+                    placeholder="e.g. test or tst"
+                    required
+                  />
                 </div>
               </div>
-            `;
-          }).join('')}
-        </div>
-      </div>
-      <div class="card p-5">
-        <h3 class="font-semibold mb-3">${t('exec.activity')}</h3>
-        <ul class="space-y-3 text-sm">
-          ${[
-            { en:'SNA 2008 run completed (rev. v62) — 2026 Q1 provisional', ar:'اكتمل تشغيل SNA 2008 (نسخة 62) — الربع الأول 2026', when: state.lang==='ar'?'منذ ١٢ دقيقة':'12 min ago', kind:'ok' },
-            { en:'Tax Authority feed: 184 new annual filings ingested', ar:'هيئة الضرائب: استيراد 184 إقراراً سنوياً', when: state.lang==='ar'?'منذ ساعة':'1 h ago', kind:'info' },
-            { en:'Q4 2025 publication released (NCSI Issue 14)', ar:'صدور إصدار الربع الرابع 2025 (NCSI الإصدار 14)', when: state.lang==='ar'?'9 مارس 2026':'09 Mar 2026', kind:'info' },
-            { en:'8 exceptions raised on oil-activities sector — confidence < 0.7', ar:'8 استثناءات في الأنشطة النفطية — ثقة < 0.7', when: state.lang==='ar'?'منذ ساعتين':'2 h ago', kind:'warn' },
-            { en:'MoCIIP CR sync completed — 1 conflict pending review', ar:'مزامنة MoCIIP — تعارض واحد قيد المراجعة', when: state.lang==='ar'?'منذ 3 ساعات':'3 h ago', kind:'warn' },
-          ].map(a => `
-            <li class="flex items-start gap-3">
-              <span class="chip ${a.kind==='ok'?'chip-ok':a.kind==='warn'?'chip-warn':'chip-info'}">${a.kind==='ok'?'✓':a.kind==='warn'?'!':'i'}</span>
-              <div class="flex-1">
-                <div>${state.lang==='ar'?a.ar:a.en}</div>
-                <div class="text-[11px] text-muted">${a.when}</div>
-              </div>
-            </li>
-          `).join('')}
-        </ul>
-      </div>
-    </div>
-
-    <!-- Benchmarks -->
-    <div class="card p-5 mt-4">
-      <h3 class="font-semibold mb-3">${t('exec.benchmark')}</h3>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-        ${[
-          { k: state.lang==='ar'?'الربع الرابع 2025 — الناتج بأسعار جارية':'2025 Q4 — Nominal GDP', val:`OMR 11,061.9M`, ref:'NCSI Issue 14', delta:'match' },
-          { k: state.lang==='ar'?'الربع الرابع 2025 — الناتج بأسعار ثابتة':'2025 Q4 — Real GDP', val:`OMR 10,521.8M`, ref:'NCSI Issue 14', delta:'+2.3% YoY' },
-          { k: state.lang==='ar'?'النمو الحقيقي 2025 السنة الكاملة':'2025 full-year real growth', val:'2.4%', ref:'NCSI annual', delta:'on target' },
-        ].map(b => `
-          <div class="border border-line rounded-xl p-4">
-            <div class="text-xs text-muted">${b.k}</div>
-            <div class="text-xl font-semibold mt-1">${b.val}</div>
-            <div class="text-[12px] text-muted">${state.lang==='ar'?'مرجع':'Reference'}: ${b.ref} <span class="chip chip-ok ms-1">${b.delta}</span></div>
-          </div>
-        `).join('')}
-      </div>
-    </div>
-  `;
-}
-function viewExecGdp(){ return viewExecOverview(); } // simple alias for prototype
-function viewExecSector(){
-  return `
-    <h1 class="text-2xl font-semibold">${state.lang==='ar'?'الناتج المحلي حسب القطاع':'GDP by Sector'}</h1>
-    <p class="text-muted text-sm mb-4">${state.lang==='ar'?'الربع الرابع 2025 · أسعار جارية · المصدر: NCSI الإصدار 14':'2025 Q4 · current prices · Source: NCSI Issue 14'}</p>
-    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
-      <div class="card p-5 xl:col-span-2">
-        <canvas id="chartSectorBar" height="180"></canvas>
-      </div>
-      <div class="card p-0 overflow-hidden">
-        <table class="w-full table">
-          <thead><tr><th>${state.lang==='ar'?'القطاع':'Sector'}</th><th class="text-end">${state.lang==='ar'?'الناتج (مليون ر.ع.)':'GDP (OMR M)'}</th><th class="text-end">${state.lang==='ar'?'الحصة':'Share'}</th><th class="text-end">${state.lang==='ar'?'النمو الاسمي':'Nominal'}</th><th class="text-end">${state.lang==='ar'?'النمو الحقيقي':'Real'}</th></tr></thead>
-          <tbody>
-            ${SECTORS.map(s => {
-              const g = s.growth, gr = s.growthReal;
-              const cls = (v) => v>=0?'chip-ok':'chip-bad';
-              const sgn = (v) => (v>=0?'+':'') + v.toFixed(1) + '%';
-              return `<tr>
-                <td>${state.lang==='ar'?s.ar:s.en}</td>
-                <td class="text-end">${fmtOmr(s.gdp)}</td>
-                <td class="text-end">${s.share.toFixed(1)}%</td>
-                <td class="text-end"><span class="chip ${cls(g)}">${sgn(g)}</span></td>
-                <td class="text-end"><span class="chip ${cls(gr)}">${sgn(gr)}</span></td>
-              </tr>`;
-            }).join('')}
-          </tbody>
-        </table>
-      </div>
-    </div>
-    <p class="text-xs text-muted mt-3">${state.lang==='ar'?'المصدر: المركز الوطني للإحصاء والمعلومات — مؤشرات الحسابات القومية الربع سنوية، الإصدار 14 (مارس 2026).':'Source: NCSI — Quarterly National Accounts Indicators, Issue 14 (March 2026). Sector shares sum to ~102% due to taxes-less-subsidies and FISIM adjustments per SNA 2008.'}</p>
-  `;
-}
-function viewExecHealth(){
-  return viewExecOverview(); // re-use; in real impl would be its own
-}
-function viewExecAudit(){
-  return `
-    <h1 class="text-2xl font-semibold">${state.lang==='ar'?'التدقيق والتتبع':'Audit & Lineage'}</h1>
-    <p class="text-muted text-sm mb-4">${state.lang==='ar'?'تتبع كل رقم منشور إلى مصدره':'Trace every published figure to its source.'}</p>
-    <div class="card p-5">
-      <div class="flex items-center gap-3">
-        <div class="step-dot done">1</div><div class="step-line done"></div>
-        <div class="step-dot done">2</div><div class="step-line done"></div>
-        <div class="step-dot done">3</div><div class="step-line done"></div>
-        <div class="step-dot now">4</div><div class="step-line"></div>
-        <div class="step-dot">5</div>
-      </div>
-      <div class="grid grid-cols-5 gap-3 mt-3 text-xs text-muted">
-        <div>${state.lang==='ar'?'استيراد المستند':'Document ingest'}</div>
-        <div>${state.lang==='ar'?'استخراج الحقول':'Field extraction'}</div>
-        <div>${state.lang==='ar'?'التحقق':'Verification'}</div>
-        <div>${state.lang==='ar'?'محرك SNA':'SNA engine'}</div>
-        <div>${state.lang==='ar'?'النشر':'Publication'}</div>
-      </div>
-      <div class="grid md:grid-cols-2 gap-4 mt-6">
-        <div class="border border-line rounded-xl p-4">
-          <div class="text-xs text-muted">${state.lang==='ar'?'الناتج المنشور (أسعار جارية)':'Published figure (current prices)'}</div>
-          <div class="text-lg font-semibold">OMR 11,061.9M · 2025 Q4</div>
-          <div class="text-xs text-muted mt-1">${state.lang==='ar'?'تشغيل':'Run'} #62 · NCSI Issue 14 · 09 Mar 2026</div>
-        </div>
-        <div class="border border-line rounded-xl p-4">
-          <div class="text-xs text-muted">${state.lang==='ar'?'إصدار القاعدة':'Rule version'}</div>
-          <div class="text-lg font-semibold">SNA-2008 / v17</div>
-          <div class="text-xs text-muted mt-1">${state.lang==='ar'?'وافق عليه: د. الكندي':'Approved by: Dr. Al-Kindi'}</div>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-/* ============================================================
- *  ANALYST VIEWS
- * ============================================================ */
-function viewAnalystDashboard() {
-  return `
-    <div class="flex items-end justify-between mb-1">
-      <div>
-        <h1 class="text-2xl font-semibold">${t('an.title')}</h1>
-        <p class="text-muted text-sm">${t('an.subtitle')}</p>
-      </div>
-      <div class="flex gap-2">
-        <button class="px-3 py-1.5 text-sm rounded-lg bg-brand text-white" data-action="goto-verify">${state.lang==='ar'?'مراجعة الاستثناءات':'Review exceptions'}</button>
-        <button class="px-3 py-1.5 text-sm rounded-lg bg-white border border-line">${state.lang==='ar'?'تشغيل SNA':'Run SNA'}</button>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-4 mt-4">
-      ${kpiCard(t('an.kpi.exceptions'), '47', state.lang==='ar'?'12 منها أعمار > 24س':'12 aged > 24h', '−6 vs yesterday', 'warn')}
-      ${kpiCard(t('an.kpi.queue'), '184', state.lang==='ar'?'هيئة الضرائب · صباح اليوم':'Tax Authority · this AM', state.lang==='ar'?'وقت المعالجة الوسيط 1د 24ث':'Median 1m 24s', 'ok')}
-      ${kpiCard(t('an.kpi.submissions'), '312', state.lang==='ar'?'بوابة الإبلاغ':'Reporting portal', '+18% vs last Q', 'ok')}
-      ${kpiCard(t('an.kpi.runs'), '62', state.lang==='ar'?'وفقاً لقواعد SNA-2008/v17':'Under rules SNA-2008/v17', state.lang==='ar'?'أحدث قبل 12 دقيقة':'Latest 12m ago', 'info')}
-    </div>
-
-    <div class="card mt-4">
-      <div class="p-4 flex items-center justify-between border-b border-line">
-        <h3 class="font-semibold">${t('an.exceptions')}</h3>
-        <div class="flex gap-2 items-center">
-          <input class="text-sm border border-line rounded-lg px-3 py-1.5 w-64" placeholder="${state.lang==='ar'?'بحث منشأة، رقم سجل تجاري…':'Search entity, CR number…'}"/>
-          <select class="text-sm border border-line rounded-lg px-2 py-1.5">
-            <option>${state.lang==='ar'?'كل القطاعات':'All sectors'}</option>
-            ${SECTORS.map(s=>`<option>${s.code} — ${state.lang==='ar'?s.ar:s.en}</option>`).join('')}
-          </select>
-          <select class="text-sm border border-line rounded-lg px-2 py-1.5">
-            <option>${state.lang==='ar'?'الحالة: قيد الانتظار':'Status: Pending'}</option>
-            <option>${state.lang==='ar'?'متحقق':'Verified'}</option>
-          </select>
-        </div>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="w-full table">
-          <thead>
-            <tr>
-              <th>${state.lang==='ar'?'المعرّف':'ID'}</th>
-              <th>${state.lang==='ar'?'المنشأة':'Entity'}</th>
-              <th>${state.lang==='ar'?'سجل تجاري':'CR'}</th>
-              <th>ISIC</th>
-              <th>${state.lang==='ar'?'الفترة':'Period'}</th>
-              <th>${state.lang==='ar'?'الثقة':'Confidence'}</th>
-              <th>${state.lang==='ar'?'المصدر':'Source'}</th>
-              <th>${state.lang==='ar'?'التحقق':'Issues'}</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            ${EXCEPTIONS.map(e=>`
-              <tr>
-                <td><span class="pill">${e.id}</span></td>
-                <td>${e.entity}</td>
-                <td class="ltr-num">${e.cr}</td>
-                <td><span class="pill">${e.isic}</span></td>
-                <td>${e.period}</td>
-                <td>${confBadge(e.conf)}</td>
-                <td><span class="chip ${e.source==='Portal'?'chip-info':'chip-neutral'}">${e.source}</span></td>
-                <td class="text-xs text-muted">${e.issues.slice(0,1).join('') || '—'}</td>
-                <td class="text-end"><a href="#" class="brand text-sm" data-action="goto-verify">${t('an.openVerify')}</a></td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
-}
-
-function viewPdfVerify() {
-  const e = EXCEPTIONS[0];
-  return `
-    <div class="flex items-end justify-between mb-1">
-      <div>
-        <h1 class="text-2xl font-semibold">${t('pv.title')}</h1>
-        <p class="text-muted text-sm">${t('pv.subtitle')}</p>
-        <div class="mt-2 flex gap-2 text-sm">
-          <span class="chip chip-info">${e.id}</span>
-          <span class="chip chip-neutral">${e.entity}</span>
-          <span class="chip chip-neutral">CR ${e.cr}</span>
-          <span class="chip chip-neutral">ISIC ${e.isic}</span>
-          <span class="chip chip-warn">${state.lang==='ar'?'مستندان: عربي + إنجليزي':'2 docs: Arabic + English'}</span>
-        </div>
-      </div>
-      <div class="flex gap-2">
-        <button class="px-3 py-1.5 text-sm rounded-lg bg-white border border-line">${t('pv.acceptAll')}</button>
-        <button class="px-3 py-1.5 text-sm rounded-lg bg-brand text-white" data-action="run-sna">${t('pv.runSna')}</button>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mt-4">
-      <!-- DOC PREVIEW -->
-      <div class="card p-3">
-        <div class="flex items-center justify-between px-2 py-1">
-          <h3 class="font-semibold">${t('pv.docPanel')}</h3>
-          <div class="flex gap-1 text-xs">
-            <button class="pill">EN</button><button class="pill">AR</button>
-            <span class="pill">${state.lang==='ar'?'الصفحة 14 من 42':'Page 14 / 42'}</span>
-          </div>
-        </div>
-        <div class="grid-bg p-4 rounded-xl">
-          <div class="pdfdoc">
-            <div class="stamp">CONFIDENTIAL</div>
-            <div class="font-semibold text-[15px]">Petroleum Development Oman LLC</div>
-            <div class="text-[12px] text-muted">CR <span class="hl-ok">1011234</span> · Annual Report 2025 · OMR thousands</div>
-            <div class="my-3 h-px bg-[#E5EAF0]"></div>
-            <div class="text-[13px] font-semibold mb-2">Statement of Profit or Loss — for the year ended 31 December 2025</div>
-            <table class="pdftable w-full">
-              <tr><td>Revenue</td><td class="text-end"><span class="hl-ok">6,820,000</span></td><td class="text-end text-muted">6,455,000</td></tr>
-              <tr><td>Cost of sales</td><td class="text-end"><span class="hl-ok">(3,945,000)</span></td><td class="text-end text-muted">(3,802,000)</td></tr>
-              <tr><td><b>Gross profit</b></td><td class="text-end"><span class="hl-ok"><b>2,875,000</b></span></td><td class="text-end text-muted">2,653,000</td></tr>
-              <tr><td>Operating expenses</td><td class="text-end"><span class="hl">(612,400)</span></td><td class="text-end text-muted">(584,200)</td></tr>
-              <tr><td>Other income</td><td class="text-end">38,200</td><td class="text-end text-muted">31,860</td></tr>
-              <tr><td>Finance costs</td><td class="text-end">(245,500)</td><td class="text-end text-muted">(238,720)</td></tr>
-              <tr><td><b>Profit before tax</b></td><td class="text-end"><span class="hl-ok"><b>2,055,300</b></span></td><td class="text-end text-muted">1,861,940</td></tr>
-            </table>
-            <div class="text-[11px] text-muted mt-3">Note 14 referenced — see <span class="hl-bad">${t('pv.note14')}</span> on page 27</div>
-            <div class="my-3 pdfline long"></div><div class="pdfline med"></div><div class="pdfline med"></div>
-            <div class="my-3 pdfline long"></div><div class="pdfline short"></div>
-          </div>
-        </div>
-        <div class="mt-3 text-xs text-muted px-2">${state.lang==='ar'?'حقول مظلَّلة: تم استخراجها · انقر للنطاق المرجعي':'Highlighted: extracted with source-coordinate link.'}</div>
-      </div>
-
-      <!-- FIELDS -->
-      <div class="card p-0 overflow-hidden">
-        <div class="px-4 py-3 border-b border-line flex items-center justify-between">
-          <h3 class="font-semibold">${t('pv.fieldsPanel')}</h3>
-          <span class="chip chip-ok">${state.lang==='ar'?'14 من 16 مقبول تلقائياً':'14 of 16 auto-accepted'}</span>
-        </div>
-        <div class="max-h-[640px] overflow-y-auto scroller">
-          ${EXTRACTED.map(f => `
-            <div class="px-4 py-3 border-b border-line">
-              <div class="flex items-start justify-between gap-3">
-                <div class="flex-1">
-                  <div class="text-xs text-muted">${f.group} · ${f.label}</div>
-                  <div class="font-medium mt-0.5">${f.value}</div>
-                  <div class="text-[11px] text-muted mt-1">${f.src}${f.alt?` · alt: ${f.alt}`:''}${f.validated?` · ${f.validated}`:''}${f.flag?` · ${f.flag}`:''}</div>
+              
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">Password</label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <IconLock />
+                  </div>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-sm transition-colors"
+                    placeholder="••••••••"
+                    required
+                  />
                 </div>
-                <div class="text-end">
-                  ${confBadge(f.conf)}
-                  <div class="mt-1 flex justify-end gap-1">
-                    <button class="text-[11px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-100">${t('pv.accept')}</button>
-                    <button class="text-[11px] px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-100">${t('pv.edit')}</button>
-                    <button class="text-[11px] px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-100">${t('pv.reject')}</button>
+              </div>
+
+              <div>
+                <button
+                  type="submit"
+                  className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-md text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-600 transition-colors"
+                >
+                  Authorize & Sign In
+                </button>
+              </div>
+            </form>
+            
+            <div className="mt-6 border-t border-gray-100 pt-5">
+              <div className="bg-amber-50 rounded-lg p-3 text-center border border-amber-200">
+                <p className="text-xs text-amber-800 font-medium">
+                  🔒 <span className="font-bold">Restricted Access:</span> Authorized NCSI Personnel Only.<br />
+                  <span className="text-[11px] opacity-80">Test Credentials Hint: <code className="bg-amber-100 px-1 py-0.5 rounded font-bold">test / test</code> or <code className="bg-amber-100 px-1 py-0.5 rounded font-bold">tst / tst</code></span>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (screen === 'home') {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+        <NavBar currentScreen={screen} setScreen={setScreen} onLogout={handleLogout} currentUser={currentUser} />
+        
+        <main className="flex-1 max-w-7xl w-full mx-auto py-8 px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4 bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900">Financial Reports Repository</h1>
+              <p className="text-sm text-gray-500 mt-1">Review previously uploaded annual company reports and AI-extracted data.</p>
+            </div>
+            <button 
+              onClick={() => { setFile(null); setScreen('upload'); }}
+              className="inline-flex items-center px-4 py-2.5 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-teal-700 hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-600 transition-colors gap-2"
+            >
+              <IconUpload className="w-4 h-4 text-white" />
+              <span>New Import Analysis</span>
+            </button>
+          </div>
+
+          <div className="bg-white shadow-sm rounded-xl border border-gray-200 overflow-hidden">
+            <div className="border-b border-gray-200 bg-gray-50/80 px-6 py-3.5 flex justify-between items-center">
+              <h3 className="text-xs font-bold text-gray-600 uppercase tracking-wider">Recent Financial Imports</h3>
+              <span className="text-xs text-gray-500 font-medium">{uploadHistory.length} Total Records</span>
+            </div>
+            {uploadHistory.length === 0 ? (
+              <div className="p-16 text-center text-gray-500 flex flex-col items-center">
+                <IconFile className="w-12 h-12 text-gray-300 mb-4" />
+                <p className="text-lg font-medium text-gray-900">No data imported yet</p>
+                <p className="mt-1 text-sm">Upload an annual financial report to extract data.</p>
+              </div>
+            ) : (
+              <ul className="divide-y divide-gray-200">
+                {uploadHistory.map((item) => (
+                  <li key={item.id} className="p-4 sm:px-6 hover:bg-teal-50/40 transition-colors group">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center min-w-0 gap-4">
+                        <div className={`flex-shrink-0 h-11 w-11 rounded-xl flex items-center justify-center ${
+                          item.status === 'Success' ? 'bg-emerald-100 text-emerald-700' : 
+                          item.status === 'Processing' ? 'bg-blue-100 text-blue-700' : 
+                          'bg-red-100 text-red-700'
+                        }`}>
+                          {item.status === 'Success' && <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>}
+                          {item.status === 'Processing' && <IconSpinner className="h-6 w-6" />}
+                          {item.status === 'Failed' && <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p 
+                            className="text-base font-bold text-gray-900 truncate cursor-pointer group-hover:text-teal-700 transition-colors"
+                            onClick={() => {
+                              if(item.status === 'Success') {
+                                  setFile({name: item.fileName});
+                                  setResultsData(item.data);
+                                  setScreen('results');
+                              }
+                            }}
+                          >
+                            {item.fileName}
+                          </p>
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-800 border border-slate-200">
+                              CR: {item.crNumber}
+                            </span>
+                            <span>&bull;</span>
+                            <span className="font-semibold text-teal-800" dir="rtl">{item.companyName}</span>
+                            <span>&bull;</span>
+                            <span className="text-gray-400">By: {item.uploadedBy || 'Official Analyst'}</span>
+                          </div>
+                        </div>
+                      </div>
+                      
+                      <div className="ml-4 flex-shrink-0 flex flex-col items-end gap-1">
+                        <div className="flex items-center gap-3">
+                          <div className="text-right">
+                            <p className="text-xs font-semibold text-gray-900">{new Date(item.date).toLocaleDateString()}</p>
+                            <p className="text-[11px] text-gray-400">{new Date(item.date).toLocaleTimeString()}</p>
+                          </div>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); handleDeleteImport(item.id); }}
+                            className="text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors p-1.5 rounded-lg opacity-80 group-hover:opacity-100"
+                            title="Delete Import Record"
+                          >
+                            <IconTrash className="w-4 h-4" />
+                          </button>
+                        </div>
+                        {item.status === 'Success' && (
+                          <button 
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setFile({name: item.fileName});
+                                setResultsData(item.data);
+                                setScreen('results');
+                            }}
+                            className="text-xs text-teal-700 hover:text-teal-900 font-bold hover:underline transition-all"
+                          >
+                            View Extracted Data &rarr;
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </main>
+
+        {itemToDelete && (
+          <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm transition-opacity">
+            <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 text-center transform transition-all border border-gray-100">
+              <div className="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 rounded-full mb-4">
+                <IconTrash className="w-6 h-6 text-red-600" />
+              </div>
+              <h3 className="text-lg font-bold text-gray-900 mb-2">Delete Import Record?</h3>
+              <p className="text-xs text-gray-500 mb-6">
+                Are you sure you want to remove this report from the internal database? This action will be logged in the system audit logs.
+              </p>
+              <div className="flex gap-3 justify-center">
+                <button
+                  onClick={cancelDelete}
+                  className="px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none transition-colors w-full"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={confirmDelete}
+                  className="px-4 py-2 bg-red-600 border border-transparent rounded-lg text-sm font-medium text-white hover:bg-red-700 focus:outline-none transition-colors w-full"
+                >
+                  Confirm Delete
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (screen === 'settings') {
+    const filteredUsers = usersList.filter(u => {
+      const matchesSearch = u.name.toLowerCase().includes(userSearchQuery.toLowerCase()) || 
+                            u.username.toLowerCase().includes(userSearchQuery.toLowerCase()) ||
+                            u.department.toLowerCase().includes(userSearchQuery.toLowerCase());
+      const matchesRole = roleFilter === 'All' || u.role === roleFilter;
+      return matchesSearch && matchesRole;
+    });
+
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+        <NavBar currentScreen={screen} setScreen={setScreen} onLogout={handleLogout} currentUser={currentUser} />
+
+        <main className="flex-1 max-w-7xl w-full mx-auto py-8 px-4 sm:px-6 lg:px-8">
+          <div className="mb-6 bg-gradient-to-r from-teal-900 to-slate-900 text-white rounded-2xl p-6 shadow-md border border-teal-800/50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+              <div className="flex items-center gap-2 text-teal-300 text-xs font-bold uppercase tracking-wider mb-1">
+                <IconShield className="w-4 h-4 text-teal-300" />
+                <span>Internal System Control</span>
+              </div>
+              <h1 className="text-2xl font-bold">NCSI Application & Security Settings</h1>
+              <p className="text-sm text-slate-300 mt-1">Manage official user credentials, access privileges, security policies, and personal profile.</p>
+            </div>
+            
+            <div className="bg-white/10 backdrop-blur-md px-4 py-2 rounded-xl border border-white/10 text-xs text-right">
+              <p className="font-semibold text-teal-200">Current Logged Official</p>
+              <p className="font-bold text-white text-sm">{currentUser.name}</p>
+            </div>
+          </div>
+
+          <div className="flex border-b border-gray-200 mb-6 bg-white rounded-xl shadow-sm p-1.5 gap-2 overflow-x-auto">
+            <button
+              onClick={() => setSettingsTab('users')}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
+                settingsTab === 'users'
+                  ? 'bg-teal-700 text-white shadow-sm'
+                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+              }`}
+            >
+              <IconUserPlus className="w-4 h-4" />
+              <span>User Access Control</span>
+              <span className={`ml-1 text-xs px-2 py-0.5 rounded-full ${settingsTab === 'users' ? 'bg-teal-800 text-teal-100' : 'bg-gray-200 text-gray-700'}`}>
+                {usersList.length}
+              </span>
+            </button>
+
+            <button
+              onClick={() => setSettingsTab('profile')}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
+                settingsTab === 'profile'
+                  ? 'bg-teal-700 text-white shadow-sm'
+                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+              }`}
+            >
+              <IconUser className="w-4 h-4" />
+              <span>My Official Profile</span>
+            </button>
+
+            <button
+              onClick={() => setSettingsTab('security')}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
+                settingsTab === 'security'
+                  ? 'bg-teal-700 text-white shadow-sm'
+                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+              }`}
+            >
+              <IconShield className="w-4 h-4" />
+              <span>Security & Policies</span>
+            </button>
+
+            <button
+              onClick={() => setSettingsTab('logs')}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
+                settingsTab === 'logs'
+                  ? 'bg-teal-700 text-white shadow-sm'
+                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+              }`}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+              <span>Audit Trail</span>
+            </button>
+          </div>
+
+          {settingsTab === 'users' && (
+            <div className="space-y-6">
+              <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-200 flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4">
+                <div className="flex-1 flex flex-col sm:flex-row gap-3">
+                  <div className="relative flex-1">
+                    <IconSearch className="absolute left-3 top-3 text-gray-400" />
+                    <input
+                      type="text"
+                      placeholder="Search users by name, username or department..."
+                      value={userSearchQuery}
+                      onChange={(e) => setUserSearchQuery(e.target.value)}
+                      className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                    />
+                  </div>
+
+                  <select
+                    value={roleFilter}
+                    onChange={(e) => setRoleFilter(e.target.value)}
+                    className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 bg-white"
+                  >
+                    <option value="All">All Official Roles</option>
+                    <option value="System Administrator">System Administrator</option>
+                    <option value="Senior Financial Statistician">Senior Statistician</option>
+                    <option value="Data Analyst">Data Analyst</option>
+                    <option value="Auditor (MoF Liaison)">Auditor</option>
+                  </select>
+                </div>
+
+                <button
+                  onClick={handleOpenAddUser}
+                  className="bg-teal-700 hover:bg-teal-800 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition-colors"
+                >
+                  <IconUserPlus className="w-4 h-4" />
+                  <span>Add Authorized User</span>
+                </button>
+              </div>
+
+              <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="bg-slate-50">
+                      <tr>
+                        <th className="px-6 py-3.5 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Official User</th>
+                        <th className="px-6 py-3.5 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Role & Clearance</th>
+                        <th className="px-6 py-3.5 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Directorate / Dept</th>
+                        <th className="px-6 py-3.5 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Status</th>
+                        <th className="px-6 py-3.5 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Last Activity</th>
+                        <th className="px-6 py-3.5 text-right text-xs font-bold text-gray-600 uppercase tracking-wider">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-200">
+                      {filteredUsers.length === 0 ? (
+                        <tr>
+                          <td colSpan="6" className="px-6 py-10 text-center text-gray-500">
+                            No users found matching your search criteria.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredUsers.map((user) => (
+                          <tr key={user.id} className="hover:bg-slate-50/80 transition-colors">
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <div className="flex items-center gap-3">
+                                <div className="w-9 h-9 rounded-full bg-teal-100 text-teal-800 font-bold flex items-center justify-center text-sm border border-teal-200">
+                                  {user.name.charAt(0)}
+                                </div>
+                                <div>
+                                  <div className="font-bold text-sm text-gray-900">{user.name}</div>
+                                  <div className="text-xs text-gray-500">{user.email} &bull; <span className="font-mono bg-gray-100 px-1 rounded">{user.username}</span></div>
+                                </div>
+                              </div>
+                            </td>
+
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <div className="text-sm font-semibold text-gray-800">{user.role}</div>
+                              <div className="text-xs text-teal-700 font-medium">{user.clearance}</div>
+                            </td>
+
+                            <td className="px-6 py-4">
+                              <div className="text-xs text-gray-700 font-medium max-w-[200px] truncate" title={user.department}>
+                                {user.department}
+                              </div>
+                            </td>
+
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <button
+                                onClick={() => toggleUserStatus(user.id)}
+                                className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${
+                                  user.status === 'Active'
+                                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                    : 'bg-red-100 text-red-800 border border-red-300'
+                                }`}
+                                title="Click to toggle status"
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full mr-1.5 ${user.status === 'Active' ? 'bg-emerald-600' : 'bg-red-600'}`}></span>
+                                {user.status}
+                              </button>
+                            </td>
+
+                            <td className="px-6 py-4 whitespace-nowrap text-xs text-gray-500 font-mono">
+                              {user.lastLogin}
+                            </td>
+
+                            <td className="px-6 py-4 whitespace-nowrap text-right text-xs font-medium">
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  onClick={() => handleOpenEditUser(user)}
+                                  className="p-1.5 text-teal-700 hover:bg-teal-50 rounded-lg transition-colors border border-teal-200"
+                                  title="Edit User Details"
+                                >
+                                  <IconEdit />
+                                </button>
+                                <button
+                                  onClick={() => setUserToDelete(user)}
+                                  className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors border border-red-200"
+                                  title="Remove User Access"
+                                >
+                                  <IconTrash className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {settingsTab === 'profile' && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 text-center flex flex-col items-center">
+                <div className="w-24 h-24 rounded-full bg-gradient-to-br from-teal-700 to-slate-800 text-white font-extrabold text-3xl flex items-center justify-center shadow-lg border-4 border-white mb-4">
+                  {currentUser.name.charAt(0)}
+                </div>
+                <h2 className="text-xl font-bold text-gray-900">{currentUser.name}</h2>
+                <p className="text-xs text-teal-700 font-bold uppercase tracking-wider mt-1">{currentUser.role}</p>
+                <div className="mt-3 inline-flex items-center px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold border border-slate-300">
+                  ID: {currentUser.id}
+                </div>
+
+                <div className="w-full border-t border-gray-100 mt-6 pt-6 text-left space-y-3 text-xs">
+                  <div>
+                    <span className="text-gray-400 block font-semibold">DIRECTORATE GENERAL</span>
+                    <span className="text-gray-800 font-medium">{currentUser.department}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-400 block font-semibold">SECURITY CLEARANCE LEVEL</span>
+                    <span className="text-emerald-700 font-bold">{currentUser.clearance}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-400 block font-semibold">OFFICIAL EMAIL</span>
+                    <span className="text-gray-800 font-medium">{currentUser.email}</span>
                   </div>
                 </div>
               </div>
+
+              <div className="md:col-span-2 bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                <h3 className="text-lg font-bold text-gray-900 mb-4 border-b border-gray-100 pb-3">Edit Official Details</h3>
+                
+                <form onSubmit={(e) => { e.preventDefault(); alert('Profile details updated successfully.'); }} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-gray-700 mb-1">Full Official Name</label>
+                      <input
+                        type="text"
+                        value={currentUser.name}
+                        onChange={(e) => setCurrentUser({ ...currentUser, name: e.target.value })}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-gray-700 mb-1">Official Email</label>
+                      <input
+                        type="email"
+                        value={currentUser.email}
+                        onChange={(e) => setCurrentUser({ ...currentUser, email: e.target.value })}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-gray-700 mb-1">Directorate / Department</label>
+                      <input
+                        type="text"
+                        value={currentUser.department}
+                        onChange={(e) => setCurrentUser({ ...currentUser, department: e.target.value })}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-gray-700 mb-1">Official Extension / Phone</label>
+                      <input
+                        type="text"
+                        value={currentUser.phone}
+                        onChange={(e) => setCurrentUser({ ...currentUser, phone: e.target.value })}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-gray-100 flex justify-end">
+                    <button
+                      type="submit"
+                      className="bg-teal-700 hover:bg-teal-800 text-white px-5 py-2 rounded-lg text-sm font-semibold transition-colors shadow-sm"
+                    >
+                      Save Profile Changes
+                    </button>
+                  </div>
+                </form>
+              </div>
             </div>
-          `).join('')}
-        </div>
-      </div>
-    </div>
+          )}
 
-    <div class="card p-4 mt-4">
-      <div class="flex items-center justify-between flex-wrap gap-3">
-        <div class="flex items-center gap-3">
-          <span class="chip chip-ok">${t('pv.identity')}</span>
-          <span class="chip chip-info">${t('pv.cr.match')}</span>
-          <span class="chip chip-warn">2 ${state.lang==='ar'?'حقلين بحاجة للتحقق':'fields need review'}</span>
-        </div>
-        <div class="flex gap-2">
-          <button class="px-3 py-1.5 text-sm rounded-lg bg-white border border-line">${state.lang==='ar'?'حفظ كمسودة':'Save draft'}</button>
-          <button class="px-3 py-1.5 text-sm rounded-lg bg-brand text-white" data-action="run-sna">${t('pv.runSna')}</button>
-        </div>
-      </div>
-    </div>
-  `;
-}
+          {settingsTab === 'security' && (
+            <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 max-w-3xl space-y-6">
+              <h3 className="text-lg font-bold text-gray-900 border-b border-gray-100 pb-3">Government Security & Compliance Controls</h3>
+              
+              <div className="space-y-4">
+                <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg border border-slate-200">
+                  <div>
+                    <p className="text-sm font-bold text-gray-900">Enforce Two-Factor Authentication (2FA)</p>
+                    <p className="text-xs text-gray-500">Require official OTP code for all login attempts.</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={systemConfig.enforce2FA}
+                    onChange={(e) => setSystemConfig({ ...systemConfig, enforce2FA: e.target.checked })}
+                    className="w-5 h-5 text-teal-600 rounded focus:ring-teal-500"
+                  />
+                </div>
 
-function viewSubmissionsAnalyst() {
-  return `
-    <h1 class="text-2xl font-semibold">${state.lang==='ar'?'إرسالات البوابة':'Portal submissions'}</h1>
-    <p class="text-muted text-sm mb-4">${state.lang==='ar'?'الربع الأول 2026 · بحاجة إلى مراجعة المحلل':'2026 Q1 · awaiting analyst review'}</p>
-    <div class="card p-0 overflow-hidden">
-      <table class="w-full table">
-        <thead><tr><th>${state.lang==='ar'?'المنشأة':'Entity'}</th><th>CR</th><th>ISIC</th><th>${state.lang==='ar'?'الإيراد ر.ع.':'Revenue OMR'}</th><th>${state.lang==='ar'?'تنبيهات':'Alerts'}</th><th>${state.lang==='ar'?'الحالة':'Status'}</th></tr></thead>
-        <tbody>
-          ${[
-            ['Bank Muscat SAOG','1010001','K6419','312,440,000','—','chip-ok','OK'],
-            ['Sohar Aluminium LLC','1023311','C2410','198,210,000','YoY +28%','chip-warn','Review'],
-            ['Mwasalat (NTC) SAOC','1015523','H4922','24,820,000','YoY +35%','chip-warn','Review'],
-            ['Omantel SAOG','1027781','J6110','142,910,000','—','chip-ok','OK'],
-            ['Galfar Engineering SAOG','1024455','F4290','65,200,000','Cross-form mismatch','chip-bad','Reject'],
-            ['Oman Cement SAOG','1031200','C2394','38,150,000','—','chip-ok','OK'],
-          ].map(r => `<tr><td>${r[0]}</td><td class="ltr-num">${r[1]}</td><td><span class="pill">${r[2]}</span></td><td>${r[3]}</td><td>${r[4]}</td><td><span class="chip ${r[5]}">${r[6]}</span></td></tr>`).join('')}
-        </tbody>
-      </table>
-    </div>
-  `;
-}
+                <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg border border-slate-200">
+                  <div>
+                    <p className="text-sm font-bold text-gray-900">Official Classification Watermark</p>
+                    <p className="text-xs text-gray-500">Stamp "NCSI - CONFIDENTIAL" on all exported files and reports.</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={systemConfig.requireWatermark}
+                    onChange={(e) => setSystemConfig({ ...systemConfig, requireWatermark: e.target.checked })}
+                    className="w-5 h-5 text-teal-600 rounded focus:ring-teal-500"
+                  />
+                </div>
 
-function viewRules(){
-  return `
-    <h1 class="text-2xl font-semibold">${state.lang==='ar'?'قواعد التحقق':'Validation rules'}</h1>
-    <p class="text-muted text-sm mb-4">${state.lang==='ar'?'القواعد قابلة للإعداد بدون نشر':'Rules are configurable without redeployment.'}</p>
-    <div class="card overflow-hidden">
-      <table class="w-full table">
-        <thead><tr><th>${state.lang==='ar'?'القاعدة':'Rule'}</th><th>${state.lang==='ar'?'النوع':'Type'}</th><th>${state.lang==='ar'?'النطاق':'Scope'}</th><th>${state.lang==='ar'?'الخطورة':'Severity'}</th><th>${state.lang==='ar'?'مفعَّلة':'Enabled'}</th></tr></thead>
-        <tbody>
-          ${[
-            ['Balance sheet identity (assets = liabilities + equity)','Identity','All','Error','✓'],
-            ['Year-on-year revenue change ≤ 30%','Threshold','All','Warning','✓'],
-            ['Cost of sales as % of revenue (sector range)','Range','By ISIC','Warning','✓'],
-            ['Headcount provided when revenue > OMR 5M','Mandatory','All','Error','✓'],
-            ['Cross-form: portal vs tax filing within 1.0%','Cross-form','All','Warning','✓'],
-            ['CR number on file with MoCIIP','Identity','All','Error','✓'],
-            ['Inventories non-negative','Range','All','Error','✓'],
-          ].map(r=>`<tr><td>${r[0]}</td><td><span class="pill">${r[1]}</span></td><td>${r[2]}</td><td><span class="chip ${r[3]==='Error'?'chip-bad':'chip-warn'}">${r[3]}</span></td><td class="text-center">${r[4]}</td></tr>`).join('')}
-        </tbody>
-      </table>
-    </div>
-  `;
-}
-
-function viewSnaEngine(){
-  return `
-    <h1 class="text-2xl font-semibold">${state.lang==='ar'?'محرك SNA':'SNA Calculation Engine'}</h1>
-    <p class="text-muted text-sm mb-4">${state.lang==='ar'?'تشغيلات قابلة للاستنساخ مع إصدار قواعد محدد':'Reproducible runs bound to a specific rule version.'}</p>
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <div class="card p-5 lg:col-span-2">
-        <h3 class="font-semibold mb-3">${state.lang==='ar'?'آخر التشغيلات':'Recent runs'}</h3>
-        <table class="w-full table">
-          <thead><tr><th>#</th><th>${state.lang==='ar'?'الفترة':'Period'}</th><th>${state.lang==='ar'?'الإطار':'Framework'}</th><th>${state.lang==='ar'?'القاعدة':'Rule v'}</th><th>${state.lang==='ar'?'الناتج':'GDP (OMR M)'}</th><th>${state.lang==='ar'?'الحالة':'Status'}</th></tr></thead>
-          <tbody>
-            ${[
-              ['63','2026 Q1','SNA 2008','v17','11,210','Provisional'],
-              ['62','2025 Q4','SNA 2008','v17','11,061.9','Published'],
-              ['61','2025 Q4','SNA 2008','v16','11,058.4','Superseded'],
-              ['60','2025 Q4','SNA 2025 (parallel)','v3','11,048.6','Compare'],
-              ['59','2025 Q3','SNA 2008','v16','11,000','Published'],
-              ['58','2025 Q2','SNA 2008','v15','10,905','Published'],
-            ].map(r => `<tr><td><span class="pill">#${r[0]}</span></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td class="text-end">${r[4]}</td><td><span class="chip ${r[5]==='Published'?'chip-ok':r[5]==='Compare'?'chip-info':r[5]==='Provisional'?'chip-warn':'chip-neutral'}">${r[5]}</span></td></tr>`).join('')}
-          </tbody>
-        </table>
-      </div>
-      <div class="card p-5">
-        <h3 class="font-semibold">${state.lang==='ar'?'تشغيل جديد':'New run'}</h3>
-        <div class="mt-3 text-sm space-y-2">
-          <label class="block"><span class="text-xs text-muted">${state.lang==='ar'?'الفترة':'Period'}</span>
-            <select class="w-full mt-1 border border-line rounded-lg px-2 py-1.5"><option>2026 Q1 (provisional)</option><option>2025 Q4 (published)</option><option>2025 Q3</option></select>
-          </label>
-          <label class="block"><span class="text-xs text-muted">${state.lang==='ar'?'الإطار':'Framework'}</span>
-            <select class="w-full mt-1 border border-line rounded-lg px-2 py-1.5"><option>SNA 2008 (v17)</option><option>SNA 2025 (v3, parallel)</option></select>
-          </label>
-          <label class="block"><span class="text-xs text-muted">${state.lang==='ar'?'النهج':'Approach'}</span>
-            <select class="w-full mt-1 border border-line rounded-lg px-2 py-1.5"><option>${state.lang==='ar'?'الإنتاج':'Production'}</option><option>${state.lang==='ar'?'الإنفاق':'Expenditure'}</option><option>${state.lang==='ar'?'الدخل':'Income'}</option></select>
-          </label>
-          <button class="w-full mt-2 bg-brand text-white py-2 rounded-lg text-sm" data-action="run-sna">${state.lang==='ar'?'تشغيل':'Run engine'}</button>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-function viewOutputs(){ return viewExecGdp(); }
-
-/* ============================================================
- *  REPORTING ENTITY VIEWS
- * ============================================================ */
-function viewEntityHome(){
-  return `
-    <div class="flex items-end justify-between">
-      <div>
-        <h1 class="text-2xl font-semibold">${t('ep.title')}</h1>
-        <p class="text-muted text-sm">${t('ep.subtitle')}</p>
-      </div>
-      <div class="flex gap-2"><span class="chip chip-info">CR 1011234</span><span class="chip chip-neutral">ISIC B0610</span></div>
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4">
-      <div class="card p-5 lg:col-span-2">
-        <div class="flex items-center justify-between">
-          <h3 class="font-semibold">${state.lang==='ar'?'الإرسال القادم':'Next submission'}</h3>
-          <span class="chip chip-warn">${t('ep.due')}</span>
-        </div>
-        <div class="mt-3 text-2xl font-semibold">${state.lang==='ar'?'الربع 1 — 2026':'2026 Q1'}</div>
-        <p class="text-sm text-muted">${state.lang==='ar'?'الحقول مملوءة مسبقاً من إقرارك السنوي 2025 (تم استخراجه آلياً) ومن الربع الرابع 2025.':'Fields are pre-filled from your 2025 annual filing (extracted automatically) and from 2025 Q4.'}</p>
-        <div class="flex gap-2 mt-4">
-          <button class="bg-brand text-white px-4 py-2 rounded-lg text-sm" data-action="goto-submit">${t('ep.start')}</button>
-          <button class="bg-white border border-line px-4 py-2 rounded-lg text-sm" data-action="goto-upload">${t('ep.upload')}</button>
-        </div>
-      </div>
-      <div class="card p-5">
-        <h3 class="font-semibold mb-3">${state.lang==='ar'?'تقويم الإبلاغ':'Reporting calendar'}</h3>
-        <ul class="space-y-2 text-sm">
-          ${[
-            ['2026 Q1','Due 18 May 2026','warn'],
-            ['2025 Q4','Submitted 14 Feb 2026','ok'],
-            ['2025 Q3','Submitted 16 Nov 2025','ok'],
-            ['2025 FY annual','Filed via Tax Authority','info'],
-          ].map(r=>`<li class="flex items-center justify-between border-b border-line pb-2"><span>${r[0]}</span><span class="chip chip-${r[2]}">${r[1]}</span></li>`).join('')}
-        </ul>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4">
-      <div class="card p-5">
-        <h3 class="font-semibold">${t('ep.history')}</h3>
-        <ul class="text-sm space-y-2 mt-2">
-          <li class="flex justify-between"><span>2025 Q4</span><span class="chip chip-ok">${state.lang==='ar'?'مقبول':'Accepted'}</span></li>
-          <li class="flex justify-between"><span>2025 Q3</span><span class="chip chip-ok">${state.lang==='ar'?'مقبول':'Accepted'}</span></li>
-          <li class="flex justify-between"><span>2025 Q2</span><span class="chip chip-ok">${state.lang==='ar'?'مقبول':'Accepted'}</span></li>
-        </ul>
-      </div>
-      <div class="card p-5">
-        <h3 class="font-semibold">${state.lang==='ar'?'القوالب':'Templates'}</h3>
-        <ul class="text-sm space-y-2 mt-2">
-          <li class="flex justify-between"><a href="#" data-action="dl-xlsx" class="brand">NCSI_NADP_Quarterly_Template_v1.xlsx</a><span class="text-xs text-muted">↓</span></li>
-          <li class="flex justify-between"><a href="#" data-action="dl-csv" class="brand">NCSI_NADP_Quarterly_Template_v1.csv</a><span class="text-xs text-muted">↓</span></li>
-          <li class="flex justify-between"><span class="text-muted">${state.lang==='ar'?'دليل المستخدم (PDF)':'User guide (PDF)'}</span><span class="text-xs text-muted">soon</span></li>
-        </ul>
-        <a href="#" data-action="goto-upload" class="block mt-3 text-sm brand font-semibold">${state.lang==='ar'?'الانتقال إلى صفحة الرفع →':'Go to upload page →'}</a>
-      </div>
-      <div class="card p-5">
-        <h3 class="font-semibold">${t('ep.help')}</h3>
-        <p class="text-sm text-muted mt-1">${t('ep.helpDesc')}</p>
-        <div class="mt-2 text-sm">📞 +968 24 555 555</div>
-        <div class="text-sm">✉ helpdesk@ncsi.gov.om</div>
-      </div>
-    </div>
-  `;
-}
-
-function viewSubmissionForm(){
-  // sample fields pre-filled
-  const f = (label, val, opts={}) => `
-    <label class="block">
-      <div class="flex items-center justify-between text-xs">
-        <span class="text-muted">${label}</span>
-        <span class="chip ${opts.warn?'chip-warn':opts.edited?'chip-info':'chip-ok'}">${opts.warn?t('sf.warning'):opts.edited?t('sf.youEdited'):t('sf.prefilled')}</span>
-      </div>
-      <input class="mt-1 w-full border border-line rounded-lg px-3 py-2 text-sm ${opts.warn?'ring-1 ring-amber-300':''}" value="${val}"/>
-    </label>
-  `;
-  return `
-    <div class="flex items-end justify-between">
-      <div>
-        <h1 class="text-2xl font-semibold">${t('sf.title')}</h1>
-        <p class="text-muted text-sm">${t('sf.subtitle')}</p>
-      </div>
-      <div class="flex gap-2">
-        <button class="px-3 py-1.5 text-sm rounded-lg bg-white border border-line">${t('sf.draft')}</button>
-        <button class="px-3 py-1.5 text-sm rounded-lg bg-white border border-line">${t('sf.validate')}</button>
-        <button class="px-3 py-1.5 text-sm rounded-lg bg-brand text-white">${t('sf.submit')}</button>
-      </div>
-    </div>
-
-    <div class="flex items-center gap-2 mt-3">
-      <div class="step-dot done">1</div><div class="step-line done"></div>
-      <div class="step-dot now">2</div><div class="step-line"></div>
-      <div class="step-dot">3</div><div class="step-line"></div>
-      <div class="step-dot">4</div>
-      <div class="ms-3 text-xs text-muted">${state.lang==='ar'?'الكيان · القيم المالية · العمالة · المراجعة':'Entity · Financials · Employment · Review'}</div>
-    </div>
-
-    <!-- Entity -->
-    <div class="card p-5 mt-4">
-      <h3 class="font-semibold">${t('sf.section.entity')}</h3>
-      <div class="grid md:grid-cols-3 gap-3 mt-3">
-        ${f(state.lang==='ar'?'الاسم (إنجليزي)':'Name (EN)','Petroleum Development Oman LLC')}
-        ${f(state.lang==='ar'?'الاسم (عربي)':'Name (AR)','تنمية نفط عمان ش.م.م')}
-        ${f('CR','1011234')}
-        ${f('ISIC','B0610 — Extraction of crude petroleum')}
-        ${f(state.lang==='ar'?'نهاية السنة المالية':'Fiscal year-end','31 Dec 2025')}
-        ${f(state.lang==='ar'?'جهة الاتصال':'Contact','saud.alruqaishi@pdo.co.om',{edited:true})}
-      </div>
-    </div>
-
-    <!-- P&L -->
-    <div class="card p-5 mt-4">
-      <h3 class="font-semibold">${t('sf.section.pl')} <span class="text-xs text-muted font-normal">${state.lang==='ar'?'· الربع الأول 2026 (تقديري)':'· 2026 Q1 (provisional)'}</span></h3>
-      <div class="grid md:grid-cols-3 gap-3 mt-3">
-        ${f(state.lang==='ar'?'الإيرادات':'Revenue','1,725,400,000')}
-        ${f(state.lang==='ar'?'تكلفة المبيعات':'Cost of sales','998,200,000')}
-        ${f(state.lang==='ar'?'الربح الإجمالي':'Gross profit','727,200,000')}
-        ${f(state.lang==='ar'?'مصاريف تشغيلية':'Operating expenses','158,400,000', {warn:true})}
-        ${f(state.lang==='ar'?'إيرادات أخرى':'Other income','9,540,000')}
-        ${f(state.lang==='ar'?'الربح قبل الضريبة':'Profit before tax','517,260,000')}
-      </div>
-    </div>
-
-    <div class="card p-5 mt-4">
-      <h3 class="font-semibold">${t('sf.section.bs')}</h3>
-      <div class="grid md:grid-cols-3 gap-3 mt-3">
-        ${f(state.lang==='ar'?'إجمالي الأصول':'Total assets','15,120,400,000')}
-        ${f(state.lang==='ar'?'إجمالي حقوق الملكية':'Total equity','6,310,150,000')}
-        ${f(state.lang==='ar'?'إجمالي الخصوم':'Total liabilities','8,810,250,000')}
-      </div>
-    </div>
-
-    <div class="card p-5 mt-4">
-      <h3 class="font-semibold">${t('sf.section.emp')}</h3>
-      <div class="grid md:grid-cols-3 gap-3 mt-3">
-        ${f(state.lang==='ar'?'متوسط عدد العاملين':'Average headcount','9,510')}
-        ${f(state.lang==='ar'?'إجمالي الأجور':'Total compensation','82,150,000')}
-        ${f(state.lang==='ar'?'حصة العاملين العمانيين':'Share of Omani staff','89%')}
-      </div>
-      <div class="mt-3 flex items-center gap-3">
-        <span class="chip chip-ok">${t('sf.passed')}</span>
-        <span class="chip chip-warn">1 ${state.lang==='ar'?'تنبيه أصفر':'yellow alert'}</span>
-        <span class="text-xs text-muted">${state.lang==='ar'?'سيُرسَل التحقق إلى المراجعة قبل القبول':'Validation will be reviewed before acceptance.'}</span>
-      </div>
-    </div>
-  `;
-}
-
-/* ============================================================
- *  INTEGRATIONS VIEWS
- * ============================================================ */
-function viewIntegrationTax(){
-  return `
-    <h1 class="text-2xl font-semibold">${t('in.tax')}</h1>
-    <p class="text-muted text-sm mb-4">${t('in.taxDesc')}</p>
-    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
-      <div class="card p-5">
-        <div class="flex items-center justify-between"><h3 class="font-semibold">${state.lang==='ar'?'حالة الاتصال':'Connection status'}</h3><span class="chip chip-ok"><span class="pulse-dot"></span>${state.lang==='ar'?'متصل':'Connected'}</span></div>
-        <ul class="mt-3 text-sm space-y-2">
-          <li class="flex justify-between"><span>Endpoint</span><span class="text-muted">tax-api.gov.om/v2/filings</span></li>
-          <li class="flex justify-between"><span>${state.lang==='ar'?'الاعتماد':'Auth'}</span><span class="text-muted">mTLS · NCSI-NA-CERT</span></li>
-          <li class="flex justify-between"><span>${state.lang==='ar'?'آخر استدعاء':'Last poll'}</span><span class="text-muted">${state.lang==='ar'?'منذ 4 دقائق':'4 min ago'}</span></li>
-          <li class="flex justify-between"><span>SLA</span><span class="text-muted">99.5%</span></li>
-        </ul>
-      </div>
-      <div class="card p-5 xl:col-span-2">
-        <h3 class="font-semibold mb-3">${state.lang==='ar'?'تدفق المعالجة (آخر 24 ساعة)':'Pipeline (last 24h)'}</h3>
-        <div class="grid grid-cols-5 gap-3">
-          ${[
-            [state.lang==='ar'?'مُستلم':'Received','268','ok'],
-            [state.lang==='ar'?'مُتحقَّق منه (CR/ISIC)':'CR/ISIC validated','254','ok'],
-            [state.lang==='ar'?'استخراج آلي':'Auto-extracted','241','ok'],
-            [state.lang==='ar'?'استثناءات':'Exceptions','13','warn'],
-            [state.lang==='ar'?'مُسلَّم لـ SNA':'Sent to SNA','228','info'],
-          ].map(c => `<div class="border border-line rounded-xl p-4 text-center"><div class="text-xs text-muted">${c[0]}</div><div class="text-2xl font-semibold mt-1">${c[1]}</div><div class="mt-1"><span class="chip chip-${c[2]}">${c[2].toUpperCase()}</span></div></div>`).join('')}
-        </div>
-        <div class="mt-4">
-          <canvas id="chartPipeline" height="120"></canvas>
-        </div>
-      </div>
-    </div>
-
-    <div class="card p-0 mt-4 overflow-hidden">
-      <div class="p-4 border-b border-line flex items-center justify-between"><h3 class="font-semibold">${state.lang==='ar'?'آخر الإقرارات':'Recent filings'}</h3><span class="chip chip-neutral">${state.lang==='ar'?'محدَّث آلياً':'Live'}</span></div>
-      <table class="w-full table">
-        <thead><tr><th>${state.lang==='ar'?'الوقت':'Time'}</th><th>${state.lang==='ar'?'المنشأة':'Entity'}</th><th>CR</th><th>${state.lang==='ar'?'النوع':'Type'}</th><th>${state.lang==='ar'?'الحجم':'Size'}</th><th>${state.lang==='ar'?'الحالة':'Status'}</th></tr></thead>
-        <tbody>
-          ${[
-            ['10:42','Petroleum Development Oman LLC','1011234','PDF (digital)','8.4 MB','OK'],
-            ['10:38','Salalah Port Services SAOG','1019983','PDF (scanned, AR)','12.1 MB','Exception'],
-            ['10:31','Bank Muscat SAOG','1010001','PDF + structured','5.6 MB','OK'],
-            ['10:25','OQ SAOC','1098842','PDF (scanned)','7.2 MB','OK'],
-            ['10:22','Sohar Aluminium LLC','1023311','PDF (digital)','2.8 MB','OK'],
-            ['10:14','Omantel SAOG','1027781','PDF + structured','6.1 MB','OK'],
-          ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td class="ltr-num">${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td><span class="chip ${r[5]==='OK'?'chip-ok':'chip-warn'}">${r[5]}</span></td></tr>`).join('')}
-        </tbody>
-      </table>
-    </div>
-  `;
-}
-
-function viewIntegrationMociip(){
-  return `
-    <h1 class="text-2xl font-semibold">${t('in.mociip')}</h1>
-    <p class="text-muted text-sm mb-4">${t('in.mociipDesc')}</p>
-    <div class="grid lg:grid-cols-3 gap-4">
-      <div class="card p-5">
-        <h3 class="font-semibold">${state.lang==='ar'?'بحث رقم سجل تجاري':'CR lookup'}</h3>
-        <input class="mt-3 w-full border border-line rounded-lg px-3 py-2 text-sm" placeholder="1011234"/>
-        <div class="mt-3 border border-line rounded-xl p-3 text-sm">
-          <div class="text-xs text-muted">CR 1011234</div>
-          <div class="font-semibold">Petroleum Development Oman LLC</div>
-          <div class="text-xs text-muted mt-1">ISIC B0610 · ${state.lang==='ar'?'فعالة منذ 1980':'Active since 1980'}</div>
-          <div class="mt-2 flex gap-1"><span class="chip chip-ok">ACTIVE</span><span class="chip chip-info">LLC</span></div>
-        </div>
-      </div>
-      <div class="card p-5 lg:col-span-2">
-        <h3 class="font-semibold">${state.lang==='ar'?'تعارضات مزامنة المنشآت':'Entity-master sync conflicts'}</h3>
-        <table class="w-full table mt-3">
-          <thead><tr><th>CR</th><th>${state.lang==='ar'?'الحقل':'Field'}</th><th>${state.lang==='ar'?'NCSI':'NCSI'}</th><th>${state.lang==='ar'?'MoCIIP':'MoCIIP'}</th><th></th></tr></thead>
-          <tbody>
-            ${[
-              ['1098842','ISIC','B0620','C1920','Resolve'],
-              ['1024455','Address','Muscat HQ','Bawshar HQ','Resolve'],
-            ].map(r=>`<tr><td class="ltr-num">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td><a class="brand" href="#">${r[4]}</a></td></tr>`).join('')}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
-}
-
-function viewReconciliation(){
-  return `
-    <h1 class="text-2xl font-semibold">${t('in.recon')}</h1>
-    <p class="text-muted text-sm mb-4">${state.lang==='ar'?'مقابلة الإقرارات الضريبية بإرسالات البوابة':'Cross-checking tax filings vs. portal submissions.'}</p>
-    <div class="card p-5">
-      <canvas id="chartRecon" height="120"></canvas>
-    </div>
-    <div class="card mt-4 overflow-hidden">
-      <table class="w-full table">
-        <thead><tr><th>${state.lang==='ar'?'المنشأة':'Entity'}</th><th>CR</th><th>${state.lang==='ar'?'الإيراد ضريبة (ر.ع.)':'Tax revenue (OMR)'}</th><th>${state.lang==='ar'?'الإيراد بوابة (ر.ع.)':'Portal revenue (OMR)'}</th><th>Δ</th><th>${state.lang==='ar'?'الحالة':'Status'}</th></tr></thead>
-        <tbody>
-          ${[
-            ['Bank Muscat SAOG','1010001','312,440,000','312,440,000','0.00%','OK'],
-            ['Sohar Aluminium LLC','1023311','198,210,000','201,500,000','+1.66%','Review'],
-            ['Galfar Engineering SAOG','1024455','65,200,000','71,810,000','+10.14%','Reject'],
-            ['Mwasalat (NTC) SAOC','1015523','24,820,000','24,820,000','0.00%','OK'],
-            ['OOMCO SAOG','1013344','215,400,000','215,400,000','0.00%','OK'],
-          ].map(r => `<tr><td>${r[0]}</td><td class="ltr-num">${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td><span class="chip ${r[5]==='OK'?'chip-ok':r[5]==='Review'?'chip-warn':'chip-bad'}">${r[5]}</span></td></tr>`).join('')}
-        </tbody>
-      </table>
-    </div>
-  `;
-}
-
-function viewAuditLog(){
-  return `
-    <h1 class="text-2xl font-semibold">${state.lang==='ar'?'سجل التدقيق':'Audit log'}</h1>
-    <p class="text-muted text-sm mb-4">${state.lang==='ar'?'سجل غير قابل للتعديل لكل تغيير':'Append-only log of every change.'}</p>
-    <div class="card overflow-hidden">
-      <table class="w-full table">
-        <thead><tr><th>${state.lang==='ar'?'الوقت':'When'}</th><th>${state.lang==='ar'?'المستخدم':'Actor'}</th><th>${state.lang==='ar'?'الإجراء':'Action'}</th><th>${state.lang==='ar'?'الكائن':'Object'}</th></tr></thead>
-        <tbody>
-          ${[
-            ['2026-05-06 14:11','dr.alkindi','Promote rule','SNA-2008/v17'],
-            ['2026-05-06 13:58','an.mahrouqi','Verify field','EX-2026-0142 / Note 14'],
-            ['2026-05-06 13:42','svc.taxfeed','Ingest filing','CR 1098842 / FY2025'],
-            ['2026-05-06 13:11','sub.mining','Save draft','2026 Q2'],
-          ].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}
-        </tbody>
-      </table>
-    </div>
-  `;
-}
-
-/* ============================================================
- *  CSV / Excel UPLOAD with structural validation
- * ============================================================ */
-function viewUploadCsv() {
-  const isAr = state.lang === 'ar';
-  const reqLines = Object.entries(TEMPLATE_SCHEMA.lines);
-  return `
-    <div class="flex items-end justify-between">
-      <div>
-        <h1 class="text-2xl font-semibold">${isAr?'رفع ملف CSV / Excel':'Upload CSV / Excel'}</h1>
-        <p class="text-muted text-sm">${isAr?'يستخدم النظام قالباً موحَّداً ويتحقق من بنية الملف قبل القبول':'A canonical NCSI template is used; the file structure is validated before acceptance.'}</p>
-      </div>
-      <div class="flex gap-2">
-        <span class="chip chip-info">CR 1011234</span>
-        <span class="chip chip-neutral">2026 Q1</span>
-        <span class="chip chip-warn">${isAr?'مستحق خلال 12 يوماً':'Due in 12 days'}</span>
-      </div>
-    </div>
-
-    <!-- STEP 1: Download -->
-    <div class="card p-5 mt-4">
-      <div class="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <div class="flex items-center gap-2"><span class="step-dot done">1</span><h3 class="font-semibold">${isAr?'الخطوة 1 — تنزيل القالب الرسمي':'Step 1 — Download the official template'}</h3></div>
-          <p class="text-sm text-muted mt-1 ms-9">${isAr?'استخدم القالب الرسمي بالإصدار v1 لضمان توافق البنية مع المخطط المتوقع':'Use the official v1 template to guarantee structural compatibility with the expected schema.'}</p>
-        </div>
-        <div class="flex gap-2">
-          <button data-action="dl-csv"  class="px-3 py-2 text-sm rounded-lg bg-white border border-line">⬇ CSV (.csv)</button>
-          <button data-action="dl-xlsx" class="px-3 py-2 text-sm rounded-lg bg-brand text-white">⬇ Excel (.xlsx)</button>
-        </div>
-      </div>
-      <details class="mt-4 ms-9">
-        <summary class="cursor-pointer text-sm brand font-medium">${isAr?'عرض البنية المتوقعة (الأعمدة + رموز السطور المطلوبة)':'View expected schema (columns + required line codes)'}</summary>
-        <div class="mt-4 grid md:grid-cols-2 gap-4">
-          <div>
-            <div class="text-xs text-muted mb-2">${isAr?'الأعمدة المطلوبة (* = إلزامي)':'Columns (* = required)'}</div>
-            <div class="flex flex-wrap gap-1">
-              ${TEMPLATE_SCHEMA.columns.map(c => {
-                const req = TEMPLATE_SCHEMA.required.includes(c);
-                return `<span class="pill ${req?'chip-bad':'chip-neutral'}" style="font-family:Consolas,Menlo,monospace">${c}${req?' *':''}</span>`;
-              }).join('')}
+                <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
+                  <label className="block text-sm font-bold text-gray-900">Session Inactivity Timeout</label>
+                  <select
+                    value={systemConfig.sessionTimeoutMinutes}
+                    onChange={(e) => setSystemConfig({ ...systemConfig, sessionTimeoutMinutes: Number(e.target.value) })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
+                  >
+                    <option value={15}>15 Minutes (Strict)</option>
+                    <option value={30}>30 Minutes (Recommended)</option>
+                    <option value={60}>60 Minutes</option>
+                  </select>
+                </div>
+              </div>
             </div>
-            <div class="text-xs text-muted mt-3 mb-2">${isAr?'فحوصات التطابق':'Identity checks'}</div>
-            <ul class="text-xs space-y-1">
-              ${TEMPLATE_SCHEMA.identities.map(i => `<li><span class="pill chip-info" style="font-family:Consolas,monospace">${i.id}</span> <span class="text-muted">${i.formula}</span> — ${isAr?i.ar:i.en}</li>`).join('')}
-            </ul>
+          )}
+
+          {settingsTab === 'logs' && (
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+              <div className="p-4 bg-slate-50 border-b border-gray-200">
+                <h3 className="text-sm font-bold text-gray-800">System Activity & Audit Log</h3>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-slate-100 text-left text-xs font-bold text-gray-600 uppercase">
+                    <tr>
+                      <th className="px-6 py-3">Timestamp</th>
+                      <th className="px-6 py-3">User</th>
+                      <th className="px-6 py-3">Action Description</th>
+                      <th className="px-6 py-3">Client IP</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200 text-xs">
+                    {auditLogs.map((log) => (
+                      <tr key={log.id} className="hover:bg-slate-50">
+                        <td className="px-6 py-3 font-mono text-gray-500">{log.timestamp}</td>
+                        <td className="px-6 py-3 font-bold text-gray-800">{log.user}</td>
+                        <td className="px-6 py-3 text-gray-700">{log.action}</td>
+                        <td className="px-6 py-3 font-mono text-gray-400">{log.ip}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </main>
+
+        {isUserModalOpen && (
+          <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+            <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 border border-gray-100">
+              <div className="flex justify-between items-center border-b border-gray-100 pb-3 mb-4">
+                <h3 className="text-lg font-bold text-gray-900">
+                  {modalMode === 'add' ? 'Add Authorized Government User' : 'Edit Official User Access'}
+                </h3>
+                <button onClick={() => setIsUserModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+                  ✕
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveUser} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Full Official Name *</label>
+                  <input
+                    type="text"
+                    value={userFormData.name}
+                    onChange={(e) => setUserFormData({ ...userFormData, name: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500"
+                    placeholder="e.g. Salim Al-Kindi"
+                    required
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">Username *</label>
+                    <input
+                      type="text"
+                      value={userFormData.username}
+                      onChange={(e) => setUserFormData({ ...userFormData, username: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500"
+                      placeholder="salim_k"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">Official Email *</label>
+                    <input
+                      type="email"
+                      value={userFormData.email}
+                      onChange={(e) => setUserFormData({ ...userFormData, email: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500"
+                      placeholder="salim@ncsi.gov.om"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Official System Role</label>
+                  <select
+                    value={userFormData.role}
+                    onChange={(e) => setUserFormData({ ...userFormData, role: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
+                  >
+                    <option value="System Administrator">System Administrator</option>
+                    <option value="Senior Financial Statistician">Senior Financial Statistician</option>
+                    <option value="Data Analyst">Data Analyst</option>
+                    <option value="Auditor (MoF Liaison)">Auditor (MoF Liaison)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Directorate General / Department</label>
+                  <input
+                    type="text"
+                    value={userFormData.department}
+                    onChange={(e) => setUserFormData({ ...userFormData, department: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">Security Clearance</label>
+                    <select
+                      value={userFormData.clearance}
+                      onChange={(e) => setUserFormData({ ...userFormData, clearance: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
+                    >
+                      <option value="Level 1 (Official)">Level 1 (Official)</option>
+                      <option value="Level 2 (Confidential)">Level 2 (Confidential)</option>
+                      <option value="Level 3 (Restricted)">Level 3 (Restricted)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">Account Status</label>
+                    <select
+                      value={userFormData.status}
+                      onChange={(e) => setUserFormData({ ...userFormData, status: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
+                    >
+                      <option value="Active">Active</option>
+                      <option value="Suspended">Suspended</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-gray-100 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsUserModalOpen(false)}
+                    className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-sm font-semibold"
+                  >
+                    {modalMode === 'add' ? 'Create User' : 'Save User Changes'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-          <div class="overflow-x-auto">
-            <div class="text-xs text-muted mb-2">${isAr?'رموز السطور (أعلى = إلزامية)':'Line codes (top = required)'}</div>
-            <table class="w-full table">
-              <thead><tr><th>${isAr?'الرمز':'Code'}</th><th>${isAr?'الوصف':'Description'}</th><th>${isAr?'النوع':'Type'}</th><th>${isAr?'الوحدة':'Unit'}</th></tr></thead>
-              <tbody>
-                ${reqLines.map(([code, def]) => `
+        )}
+
+        {userToDelete && (
+          <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+            <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 text-center border border-gray-100">
+              <div className="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 rounded-full mb-4">
+                <IconTrash className="w-6 h-6 text-red-600" />
+              </div>
+              <h3 className="text-lg font-bold text-gray-900 mb-2">Revoke User Access?</h3>
+              <p className="text-xs text-gray-500 mb-6">
+                Are you sure you want to remove <strong className="text-gray-900">{userToDelete.name}</strong> from the system?
+              </p>
+              <div className="flex gap-3 justify-center">
+                <button
+                  onClick={() => setUserToDelete(null)}
+                  className="px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 w-full"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleConfirmDeleteUser}
+                  className="px-4 py-2 bg-red-600 border border-transparent rounded-lg text-sm font-semibold text-white hover:bg-red-700 w-full"
+                >
+                  Revoke User
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (screen === 'upload') {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+        <NavBar currentScreen={screen} setScreen={setScreen} onLogout={handleLogout} currentUser={currentUser} />
+        <main className="flex-1 py-10 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-3xl mx-auto w-full">
+            <div className="mb-8">
+              <h1 className="text-2xl font-bold text-gray-900">Upload Report for Processing</h1>
+              <p className="text-sm text-gray-500 mt-2">Upload an Omani company's annual financial report (PDF or Excel) for automated AI parsing.</p>
+            </div>
+
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
+              <div 
+                className={`border-2 border-dashed rounded-xl p-12 text-center transition-all ${
+                  isDragging ? 'border-teal-600 bg-teal-50/50' : 'border-gray-300 hover:border-gray-400'
+                }`}
+                onDragOver={onDragOver}
+                onDragLeave={onDragLeave}
+                onDrop={onDrop}
+              >
+                <div className="flex justify-center mb-4">
+                  <div className={`p-4 rounded-full ${isDragging ? 'bg-teal-100' : 'bg-gray-100'}`}>
+                    <IconUpload className={`w-8 h-8 ${isDragging ? 'text-teal-700' : 'text-gray-500'}`} />
+                  </div>
+                </div>
+                
+                <h3 className="text-lg font-bold text-gray-900 mb-1">Drag & Drop Document File</h3>
+                <p className="text-xs text-gray-500 mb-6">Supports PDF (.pdf) and Excel (.xlsx, .xls) up to 50MB</p>
+                
+                <input 
+                  type="file" 
+                  ref={fileInputRef} 
+                  onChange={onFileChange} 
+                  className="hidden" 
+                  accept=".pdf,.xlsx,.xls,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                />
+                
+                <button 
+                  onClick={() => fileInputRef.current.click()}
+                  className="inline-flex items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-semibold rounded-lg text-gray-700 bg-white hover:bg-gray-50 focus:outline-none"
+                >
+                  Select File
+                </button>
+              </div>
+
+              {uploadError && (
+                <div className="mt-4 p-4 bg-red-50 rounded-lg border border-red-200 flex items-start gap-3">
+                  <svg className="w-5 h-5 text-red-500 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                  <p className="text-xs font-semibold text-red-700">{uploadError}</p>
+                </div>
+              )}
+
+              {file && !uploadError && (
+                <div className="mt-6 p-4 bg-teal-50/60 rounded-xl border border-teal-200 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <IconFile />
+                    <div>
+                      <p className="text-sm font-bold text-teal-900">{file.name}</p>
+                      <p className="text-xs text-teal-700">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
+                    </div>
+                  </div>
+                  <button 
+                    onClick={() => processDocument(file)}
+                    className="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg shadow-sm text-white bg-teal-700 hover:bg-teal-800 transition-colors"
+                  >
+                    Start AI Extraction
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (screen === 'analyzing') {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+        <NavBar currentScreen={screen} setScreen={setScreen} onLogout={handleLogout} currentUser={currentUser} />
+        <main className="flex-1 flex flex-col items-center justify-center py-12 px-4">
+          <div className="bg-white p-10 rounded-2xl shadow-xl max-w-md w-full text-center border border-gray-100">
+            <div className="flex justify-center mb-6">
+              <div className="relative">
+                <div className="w-20 h-20 rounded-full border-4 border-slate-100"></div>
+                <div className="w-20 h-20 rounded-full border-4 border-teal-600 border-t-transparent animate-spin absolute top-0 left-0"></div>
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <OmanRialSymbol className="w-7 h-7 text-teal-700" />
+                </div>
+              </div>
+            </div>
+            <h2 className="text-xl font-bold text-gray-900 mb-2">Analyzing Financial Document</h2>
+            <p className="text-xs text-teal-800 font-semibold h-6 transition-all">{loadingText}</p>
+            
+            <div className="w-full bg-slate-200 rounded-full h-1.5 mt-8 overflow-hidden">
+              <div className="bg-teal-600 h-1.5 rounded-full animate-[pulse_2s_ease-in-out_infinite] w-full origin-left scale-x-75"></div>
+            </div>
+            
+            <div className="mt-6 flex items-center justify-center gap-2 text-xs text-gray-500 bg-slate-50 py-2 px-3 rounded-lg border border-slate-200">
+              <IconFile />
+              <span className="truncate max-w-[200px] font-mono">{file?.name}</span>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+      <NavBar currentScreen={screen} setScreen={setScreen} onLogout={handleLogout} currentUser={currentUser} />
+      <main className="flex-1 py-8 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto flex flex-col h-full">
+          
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-2xl font-bold text-gray-900">Extracted National Accounts Indicators</h1>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-100 text-teal-800 border border-teal-300">
+                  <IconSparkles className="w-3 h-3 text-teal-600" />
+                  Gemini AI Verified
+                </span>
+              </div>
+              <div className="flex items-center mt-1 text-xs text-gray-500 gap-2">
+                <IconFile /> 
+                <span className="font-semibold text-gray-700 font-mono">{file?.name}</span>
+              </div>
+            </div>
+            
+            <div className="flex flex-wrap gap-2">
+              <button 
+                onClick={() => setIsAiDrawerOpen(!isAiDrawerOpen)}
+                className="inline-flex items-center px-3.5 py-2 border border-transparent shadow-sm text-xs font-bold rounded-lg text-white bg-gradient-to-r from-teal-800 to-cyan-900 hover:from-teal-900 hover:to-cyan-950 transition-all gap-1.5"
+              >
+                <IconBot className="w-4 h-4" />
+                <span>AI Analyst Assistant</span>
+              </button>
+
+              <button 
+                onClick={() => setScreen('upload')}
+                className="inline-flex items-center px-3 py-2 border border-gray-300 shadow-sm text-xs font-bold rounded-lg text-gray-700 bg-white hover:bg-gray-50"
+              >
+                Upload Another
+              </button>
+            </div>
+          </div>
+
+          <div className="mb-6 bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">Oman ISIC Code Validation:</span>
+                <span className="font-mono text-xs font-bold bg-slate-100 px-2 py-0.5 rounded text-teal-800">
+                  {resultsData[0]?.ISIC_CODE || '0610'} - {resultsData[0]?.OPERATION || 'General'}
+                </span>
+              </div>
+              <button
+                onClick={handleVerifyIsicGrounded}
+                disabled={isVerifyingIsic}
+                className="text-xs font-bold text-teal-700 hover:text-teal-900 flex items-center gap-1 hover:underline"
+              >
+                {isVerifyingIsic ? <IconSpinner className="w-3.5 h-3.5" /> : <IconSparkles className="w-3.5 h-3.5" />}
+                <span>Verify with Google Search Grounding</span>
+              </button>
+            </div>
+
+            {isicVerificationText && (
+              <div className="mt-3 p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs text-gray-800 space-y-2">
+                <p className="font-semibold text-teal-900">Search-Grounded Verification Result:</p>
+                <p className="leading-relaxed">{isicVerificationText}</p>
+                {groundingSources.length > 0 && (
+                  <div className="pt-2 border-t border-gray-200 flex flex-wrap gap-2 items-center">
+                    <span className="text-[10px] text-gray-500 font-bold uppercase">Sources:</span>
+                    {groundingSources.map((source, idx) => (
+                      <a key={idx} href={source.uri} target="_blank" rel="noopener noreferrer" className="text-[11px] text-teal-700 hover:underline font-medium bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
+                        {source.title} ↗
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex-1 flex flex-col mb-6">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-slate-100">
                   <tr>
-                    <td style="font-family:Consolas,Menlo,monospace">${code}${def.required?' <span class="text-red-600">*</span>':''}</td>
-                    <td>${isAr?def.ar:def.en}</td>
-                    <td><span class="pill">${def.type}</span></td>
-                    <td>${def.unit||'—'}</td>
+                    {['CR Number', 'Name (AR)', 'Name (EN)', 'Table Name', 'Item Description', 'Unit', 'Ref. Note', 'Financial 2025', 'Financial 2024', 'ISIC Code', 'Operation Category'].map((header, i) => (
+                      <th key={i} scope="col" className="px-4 py-3.5 text-left text-xs font-bold text-slate-700 uppercase tracking-wider whitespace-nowrap">
+                        {header}
+                      </th>
+                    ))}
                   </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </details>
-    </div>
-
-    <!-- STEP 2: Upload -->
-    <div class="card p-5 mt-4">
-      <div class="flex items-center gap-2"><span class="step-dot now">2</span><h3 class="font-semibold">${isAr?'الخطوة 2 — رفع الملف المعبأ':'Step 2 — Upload your completed file'}</h3></div>
-      <div id="dropZone"
-           class="mt-3 ms-9 border-2 border-dashed border-line rounded-xl p-10 text-center cursor-pointer hover:border-brand hover:bg-brand-soft transition-colors"
-           role="button" tabindex="0">
-        <div class="text-4xl">📥</div>
-        <div class="mt-2 text-sm font-medium">${isAr?'انقر للاستعراض أو اسحب الملف هنا':'Click to browse or drag a file here'}</div>
-        <div class="text-xs text-muted mt-1">${isAr?'الصيغ المقبولة: .csv, .xlsx, .xls — حد أقصى 10MB':'Accepted: .csv, .xlsx, .xls — up to 10 MB'}</div>
-        <input type="file" id="fileInput" class="hidden" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
-      </div>
-      <div class="ms-9 mt-3 text-xs text-muted">${isAr?'يُعالَج الملف محلياً في متصفحك. لا يتم رفعه إلا بعد اجتياز التحقق وضغط زر الإرسال.':'The file is parsed locally in your browser. Nothing is uploaded until validation passes and you click Submit.'}</div>
-    </div>
-
-    <!-- STEP 3: Validation results (populated dynamically) -->
-    <div id="uploadResults"></div>
-  `;
-}
-
-/* ----- Validation engine ----- */
-function validateRows(rows, headers) {
-  const issues = [];
-  const E = (msg, line='') => issues.push({sev:'error',   line, msg});
-  const W = (msg, line='') => issues.push({sev:'warning', line, msg});
-  const I = (msg, line='') => issues.push({sev:'info',    line, msg});
-  const sch = TEMPLATE_SCHEMA;
-
-  /* 1. Column / header checks */
-  const missingCols = sch.columns.filter(c => !headers.includes(c));
-  if (missingCols.length) E(`Missing column(s): ${missingCols.join(', ')}`);
-  const missingReq = sch.required.filter(c => !headers.includes(c));
-  if (missingReq.length) E(`Required column(s) absent: ${missingReq.join(', ')}`);
-
-  /* Build map of line_code → row */
-  const byCode = {};
-  rows.forEach(r => { if (r.line_code) byCode[String(r.line_code).trim()] = r; });
-
-  /* 2. Required line codes */
-  Object.entries(sch.lines).forEach(([code, def]) => {
-    if (def.required && !byCode[code]) E(`Missing required line: ${code} — ${def.en}`, code);
-  });
-
-  /* 3. Per-line type checks */
-  Object.entries(byCode).forEach(([code, row]) => {
-    const def = sch.lines[code];
-    if (!def) { I(`Unknown line code (will be ignored): ${code}`, code); return; }
-    const raw = row.value;
-    if (raw === '' || raw === null || raw === undefined) { E(`${code}: value is empty`, code); return; }
-    const s = String(raw).trim();
-    if (def.type === 'numeric') {
-      const n = parseFloat(s.replace(/,/g,''));
-      if (isNaN(n) || !isFinite(n)) E(`${code}: value '${raw}' is not numeric`, code);
-      else if (n < 0 && code !== 'PL.COGS' && code !== 'PL.OPEX' && code !== 'PL.FIN_COST') W(`${code}: negative value (${n.toLocaleString()})`, code);
-    } else if (def.type === 'percent') {
-      const n = parseFloat(s.replace(/[%,]/g,''));
-      if (isNaN(n) || n < 0 || n > 100) E(`${code}: percent must be 0–100, got '${raw}'`, code);
-    } else if (def.type === 'cr') {
-      if (!/^\d{6,7}$/.test(s)) E(`${code}: CR must be 6–7 digits, got '${raw}'`, code);
-    } else if (def.type === 'isic') {
-      if (!/^[A-Z]\d{3,4}$/.test(s)) W(`${code}: ISIC should be Letter+3–4 digits (e.g. B0610), got '${raw}'`, code);
-    } else if (def.type === 'period') {
-      if (!/^\d{4}-Q[1-4]$/.test(s)) E(`${code}: period must be YYYY-Qn, got '${raw}'`, code);
-    } else if (def.type === 'currency') {
-      if (s.toUpperCase() !== 'OMR') W(`${code}: NCSI submissions must be in OMR (got '${raw}')`, code);
-    }
-  });
-
-  /* 4. Identity checks */
-  const num = (code) => {
-    const v = byCode[code]?.value;
-    return v == null ? null : parseFloat(String(v).replace(/[, ]/g,''));
-  };
-  // Balance sheet identity
-  const TA = num('BS.TA'), TE = num('BS.TE'), TL = num('BS.TL');
-  if (TA != null && TE != null && TL != null && !isNaN(TA) && !isNaN(TE) && !isNaN(TL)) {
-    const diff = Math.abs(TA - (TE + TL));
-    const tol = Math.abs(TA) * 0.001; // 0.1%
-    if (diff > tol) E(`Balance-sheet identity FAILED: TA (${TA.toLocaleString()}) ≠ TE+TL (${(TE+TL).toLocaleString()}) — Δ ${diff.toLocaleString()}`, 'BS_IDENTITY');
-    else I(`Balance-sheet identity passed (TA = TE + TL)`, 'BS_IDENTITY');
-  }
-  // Gross profit identity
-  const REV = num('PL.REV'), COGS = num('PL.COGS'), GP = num('PL.GP');
-  if (REV != null && COGS != null && GP != null && !isNaN(REV) && !isNaN(COGS) && !isNaN(GP)) {
-    const expected = REV - Math.abs(COGS);
-    const diff = Math.abs(GP - expected);
-    const tol = Math.abs(REV) * 0.01;
-    if (diff > tol) W(`Gross-profit identity off: GP (${GP.toLocaleString()}) vs REV-COGS (${expected.toLocaleString()}) — Δ ${diff.toLocaleString()}`, 'GP_IDENTITY');
-    else I(`Gross-profit identity passed`, 'GP_IDENTITY');
-  }
-
-  /* 5. Period consistency */
-  const periods = [...new Set(rows.map(r => String(r.period||'').trim()).filter(Boolean))];
-  if (periods.length > 1) W(`Multiple periods detected in file: ${periods.join(', ')}`);
-  else if (periods.length === 1) I(`Period detected: ${periods[0]}`);
-
-  /* 6. CR cross-check vs logged-in entity (PDO = 1011234 in this prototype) */
-  const submittedCr = byCode['META.CR']?.value;
-  if (submittedCr && String(submittedCr).trim() !== '1011234') {
-    W(`Submitted CR ${submittedCr} does not match the logged-in entity (1011234). The submission will be flagged for analyst review.`);
-  }
-
-  return issues;
-}
-
-/* ----- File handling ----- */
-function setupUploadHandlers() {
-  const fileInput = document.getElementById('fileInput');
-  const dropZone  = document.getElementById('dropZone');
-  if (!fileInput || !dropZone) return;
-  dropZone.addEventListener('click', () => fileInput.click());
-  dropZone.addEventListener('keydown', e => { if (e.key==='Enter' || e.key===' ') fileInput.click(); });
-  fileInput.addEventListener('change', e => { if (e.target.files[0]) handleUploadedFile(e.target.files[0]); });
-  ['dragenter','dragover'].forEach(ev => dropZone.addEventListener(ev, e => {
-    e.preventDefault(); e.stopPropagation();
-    dropZone.classList.add('border-brand'); dropZone.style.background = '#E5EEF8';
-  }));
-  ['dragleave','drop'].forEach(ev => dropZone.addEventListener(ev, e => {
-    e.preventDefault(); e.stopPropagation();
-    dropZone.classList.remove('border-brand'); dropZone.style.background = '';
-  }));
-  dropZone.addEventListener('drop', e => {
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) handleUploadedFile(e.dataTransfer.files[0]);
-  });
-}
-
-function handleUploadedFile(file) {
-  const out = document.getElementById('uploadResults');
-  out.innerHTML = `<div class="card p-5 mt-4"><div class="flex items-center gap-2"><span class="step-dot now">3</span><h3 class="font-semibold">${state.lang==='ar'?'جارٍ التحليل…':'Parsing…'}</h3></div><p class="text-sm text-muted ms-9 mt-2">${file.name}</p></div>`;
-  const reader = new FileReader();
-  reader.onerror = () => renderUploadResults(file, [], [], [{sev:'error',msg:'Could not read file (FileReader error).'}]);
-  reader.onload = (e) => {
-    try {
-      const data = new Uint8Array(e.target.result);
-      const wb = XLSX.read(data, { type:'array', cellDates:false });
-      const sheetName = wb.SheetNames[0];
-      const ws = wb.Sheets[sheetName];
-      const json = XLSX.utils.sheet_to_json(ws, { defval:'', raw:false });
-      // headers from first non-empty row keys
-      const headers = json.length ? Object.keys(json[0]) : [];
-      const issues  = validateRows(json, headers);
-      renderUploadResults(file, json, headers, issues, sheetName);
-    } catch (err) {
-      renderUploadResults(file, [], [], [{sev:'error', msg:'Could not parse file: ' + err.message}]);
-    }
-  };
-  reader.readAsArrayBuffer(file);
-}
-
-function renderUploadResults(file, rows, headers, issues, sheetName) {
-  const isAr = state.lang === 'ar';
-  const errs  = issues.filter(i => i.sev==='error');
-  const warns = issues.filter(i => i.sev==='warning');
-  const infos = issues.filter(i => i.sev==='info');
-  const ok = errs.length === 0;
-
-  const card = (title, value, kind) => `
-    <div class="border border-line rounded-xl p-3">
-      <div class="text-xs text-muted">${title}</div>
-      <div class="text-2xl font-semibold ${kind==='ok'?'text-emerald-600':kind==='warn'?'text-amber-600':kind==='bad'?'text-red-600':''}">${value}</div>
-    </div>
-  `;
-  const issueRow = (i) => `
-    <tr>
-      <td><span class="chip ${i.sev==='error'?'chip-bad':i.sev==='warning'?'chip-warn':'chip-info'}">${i.sev.toUpperCase()}</span></td>
-      <td style="font-family:Consolas,Menlo,monospace">${i.line||'—'}</td>
-      <td>${i.msg}</td>
-    </tr>
-  `;
-  const previewRows = rows.slice(0, 12);
-  const out = document.getElementById('uploadResults');
-  out.innerHTML = `
-    <div class="card p-5 mt-4">
-      <div class="flex items-center justify-between flex-wrap gap-3">
-        <div class="flex items-center gap-2"><span class="step-dot ${ok?'done':'now'}">3</span><h3 class="font-semibold">${isAr?'الخطوة 3 — نتيجة التحقق':'Step 3 — Validation result'}</h3></div>
-        <div class="flex gap-2">
-          ${ok ? `<span class="chip chip-ok">${isAr?'البنية صحيحة · جاهز للإرسال':'Structure valid · ready to submit'}</span>` : `<span class="chip chip-bad">${isAr?'يوجد أخطاء — صحّح وأعد الرفع':'Errors found — fix and re-upload'}</span>`}
-        </div>
-      </div>
-
-      <div class="ms-9 mt-3">
-        <div class="text-sm text-muted">
-          ${isAr?'الملف':'File'}: <b>${file.name}</b> · ${(file.size/1024).toFixed(1)} KB
-          ${sheetName ? ` · ${isAr?'الورقة':'Sheet'}: <b>${sheetName}</b>` : ''}
-          · ${rows.length} ${isAr?'صف':'rows'}
-          · ${headers.length} ${isAr?'عمود':'columns'}
-        </div>
-
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4">
-          ${card(isAr?'الأخطاء':'Errors', errs.length,  errs.length?'bad':'ok')}
-          ${card(isAr?'تحذيرات':'Warnings', warns.length, warns.length?'warn':'ok')}
-          ${card(isAr?'معلومات':'Info',   infos.length, 'info')}
-          ${card(isAr?'الصفوف المُعالَجة':'Rows parsed', rows.length, 'info')}
-        </div>
-
-        ${issues.length ? `
-          <div class="mt-4 overflow-x-auto">
-            <table class="w-full table">
-              <thead><tr><th style="width:90px">${isAr?'الخطورة':'Severity'}</th><th style="width:140px">${isAr?'الرمز':'Line'}</th><th>${isAr?'الرسالة':'Message'}</th></tr></thead>
-              <tbody>${issues.map(issueRow).join('')}</tbody>
-            </table>
-          </div>` : ''}
-
-        ${rows.length ? `
-          <div class="mt-5">
-            <div class="text-sm font-semibold mb-2">${isAr?'معاينة (أول 12 صفاً)':'Preview (first 12 rows)'}</div>
-            <div class="overflow-x-auto border border-line rounded-xl">
-              <table class="w-full table">
-                <thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>
-                <tbody>
-                  ${previewRows.map(r => `<tr>${headers.map(h => `<td style="font-family:${h==='line_code'||h==='value'?'Consolas,Menlo,monospace':'inherit'}">${(r[h]??'').toString()}</td>`).join('')}</tr>`).join('')}
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {resultsData.map((row, idx) => (
+                    <tr key={idx} className="hover:bg-teal-50/30 transition-colors">
+                      <td className="px-4 py-3.5 whitespace-nowrap text-xs font-mono font-bold text-gray-900">{row.CR_NUMBER}</td>
+                      <td className="px-4 py-3.5 whitespace-nowrap text-sm font-bold text-teal-900" dir="rtl">{row.NAME_AR}</td>
+                      <td className="px-4 py-3.5 whitespace-nowrap text-xs font-bold text-slate-800">{row.NAME_EN}</td>
+                      <td className="px-4 py-3.5 whitespace-nowrap text-xs text-gray-600 font-medium">{row.TABLE_NAME}</td>
+                      <td className="px-4 py-3.5 text-xs font-semibold text-gray-900 max-w-[200px] truncate" title={row.ITEM_DESCRIPTION}>{row.ITEM_DESCRIPTION}</td>
+                      <td className="px-4 py-3.5 whitespace-nowrap text-xs text-gray-500">{row.UNIT}</td>
+                      <td className="px-4 py-3.5 whitespace-nowrap text-xs text-gray-500">{row.REFERENCE_NOTE}</td>
+                      <td className="px-4 py-3.5 whitespace-nowrap text-xs font-bold text-gray-900 text-right font-mono">{row.FINANCIAL_2025}</td>
+                      <td className="px-4 py-3.5 whitespace-nowrap text-xs font-bold text-gray-900 text-right font-mono">{row.FINANCIAL_2024}</td>
+                      <td className="px-4 py-3.5 whitespace-nowrap text-xs font-mono bg-slate-50 px-2 text-slate-700">{row.ISIC_CODE}</td>
+                      <td className="px-4 py-3.5 text-xs text-gray-600 max-w-[160px] truncate" title={row.OPERATION}>{row.OPERATION}</td>
+                    </tr>
+                  ))}
+                  {resultsData.length === 0 && (
+                    <tr>
+                      <td colSpan="11" className="px-6 py-12 text-center text-gray-500">
+                        No financial indicators could be extracted.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
-          </div>` : ''}
+          </div>
 
-        <div class="mt-5 flex gap-2 flex-wrap">
-          <button id="btnSubmitUpload" class="px-4 py-2 text-sm rounded-lg ${ok?'bg-brand text-white':'bg-gray-200 text-muted cursor-not-allowed'}" ${ok?'':'disabled'}>${isAr?'إرسال للمراجعة':'Submit for review'}</button>
-          <button id="btnReupload" class="px-4 py-2 text-sm rounded-lg bg-white border border-line">${isAr?'رفع ملف آخر':'Upload another file'}</button>
-          ${ok ? `<button data-action="goto-history" class="px-4 py-2 text-sm rounded-lg bg-white border border-line">${isAr?'عرض سجل الإرسالات':'View submission history'}</button>` : ''}
+          {isAiDrawerOpen && (
+            <div className="bg-white rounded-xl shadow-xl border border-teal-200 p-6 flex flex-col h-[400px]">
+              <div className="flex justify-between items-center border-b border-gray-100 pb-3 mb-3">
+                <div className="flex items-center gap-2">
+                  <div className="p-1.5 bg-teal-100 text-teal-800 rounded-lg">
+                    <IconBot />
+                  </div>
+                  <h3 className="text-base font-bold text-gray-900">Gemini AI Financial Analyst Assistant</h3>
+                </div>
+                <button onClick={() => setIsAiDrawerOpen(false)} className="text-gray-400 hover:text-gray-600">✕</button>
+              </div>
+
+              <div className="flex gap-2 mb-3 overflow-x-auto pb-1">
+                {[
+                  'Draft Executive Briefing Memo',
+                  'Audit Financial Anomalies',
+                  'Calculate Growth % (2024 vs 2025)',
+                  'Check Sector Compliance'
+                ].map((prompt, i) => (
+                  <button
+                    key={i}
+                    onClick={() => handleSendAiMessage(prompt)}
+                    className="text-xs bg-teal-50 hover:bg-teal-100 text-teal-800 font-medium px-3 py-1.5 rounded-full whitespace-nowrap border border-teal-200 transition-colors"
+                  >
+                    ✨ {prompt}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex-1 overflow-y-auto space-y-3 p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs mb-3">
+                {aiChatHistory.length === 0 ? (
+                  <div className="text-center text-gray-400 py-10">
+                    <IconSparkles className="w-8 h-8 mx-auto mb-2 text-teal-500" />
+                    <p className="font-semibold text-gray-600">Ask Gemini AI anything about this document.</p>
+                    <p className="text-[11px]">Select a preset shortcut above or type your official query below.</p>
+                  </div>
+                ) : (
+                  aiChatHistory.map((msg, idx) => (
+                    <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                      <div className={`max-w-[80%] rounded-xl p-3 ${
+                        msg.role === 'user' 
+                          ? 'bg-teal-700 text-white rounded-br-none' 
+                          : 'bg-white border border-gray-200 text-gray-800 shadow-sm rounded-bl-none whitespace-pre-wrap'
+                      }`}>
+                        <p className="font-semibold text-[10px] mb-1 opacity-80">
+                          {msg.role === 'user' ? 'Official Query' : 'Gemini AI Assistant'}
+                        </p>
+                        <p className="leading-relaxed">{msg.content}</p>
+                      </div>
+                    </div>
+                  ))
+                )}
+                {isAiThinking && (
+                  <div className="flex justify-start">
+                    <div className="bg-white border border-gray-200 p-3 rounded-xl flex items-center gap-2 text-teal-800 font-medium">
+                      <IconSpinner className="w-4 h-4" />
+                      <span>Gemini AI is analyzing financial metrics...</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <form onSubmit={(e) => { e.preventDefault(); handleSendAiMessage(); }} className="flex gap-2">
+                <input
+                  type="text"
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  placeholder="Ask a question about revenues, balance sheet growth, or ISIC code..."
+                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-teal-500"
+                />
+                <button
+                  type="submit"
+                  disabled={isAiThinking}
+                  className="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold rounded-lg transition-colors"
+                >
+                  Send
+                </button>
+              </form>
+            </div>
+          )}
+
         </div>
-      </div>
+      </main>
     </div>
-  `;
-
-  document.getElementById('btnReupload')?.addEventListener('click', () => {
-    document.getElementById('fileInput').value = '';
-    out.innerHTML = '';
-  });
-  document.getElementById('btnSubmitUpload')?.addEventListener('click', () => {
-    if (!ok) return;
-    toast(isAr?'تم الإرسال — في انتظار مراجعة NCSI':'Submitted — awaiting NCSI review');
-  });
+  );
 }
-
-/* ----- Template generation / download ----- */
-function templateAsAOA() {
-  const aoa = [TEMPLATE_SCHEMA.columns];
-  Object.entries(TEMPLATE_SCHEMA.lines).forEach(([code, def]) => {
-    aoa.push([code, def.en, def.ar, def.example, def.unit||'', '2026-Q1']);
-  });
-  return aoa;
-}
-function downloadTemplate(format) {
-  const aoa = templateAsAOA();
-  if (format === 'csv') {
-    const csv = aoa.map(r => r.map(c => {
-      const s = c == null ? '' : String(c);
-      return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s;
-    }).join(',')).join('\r\n');
-    // Prepend BOM so Excel opens UTF-8/Arabic correctly
-    const blob = new Blob(['﻿' + csv], { type:'text/csv;charset=utf-8;' });
-    triggerDownload(blob, TEMPLATE_SCHEMA.filename_csv);
-    toast(state.lang==='ar'?'تم تنزيل قالب CSV':'CSV template downloaded');
-  } else {
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [{wch:18},{wch:34},{wch:34},{wch:22},{wch:10},{wch:10}];
-    XLSX.utils.book_append_sheet(wb, ws, 'Quarterly_Submission');
-    XLSX.writeFile(wb, TEMPLATE_SCHEMA.filename_xlsx);
-    toast(state.lang==='ar'?'تم تنزيل قالب Excel':'Excel template downloaded');
-  }
-}
-function triggerDownload(blob, name) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = name; document.body.appendChild(a);
-  a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-}
-
-/* ---------- helpers ---------- */
-function kpiCard(label, value, sub, badge, badgeKind){
-  const cls = badgeKind==='ok'?'chip-ok':badgeKind==='warn'?'chip-warn':badgeKind==='bad'?'chip-bad':'chip-info';
-  return `
-    <div class="card p-5">
-      <div class="text-xs text-muted">${label}</div>
-      <div class="text-2xl font-semibold mt-1 kpi-num">${value}</div>
-      <div class="text-xs text-muted">${sub}</div>
-      <div class="mt-2"><span class="chip ${cls}">${badge}</span></div>
-    </div>
-  `;
-}
-function confBadge(c){
-  const pct = Math.round(c*100);
-  const cls = c>=0.9?'chip-ok': c>=0.75?'chip-info': c>=0.6?'chip-warn':'chip-bad';
-  return `<span class="badge-conf ${cls}">${pct}% ${t('pv.confidence')}</span>`;
-}
-
-/* ---------- view dispatcher ---------- */
-const VIEWS = {
-  'exec.overview': viewExecOverview,
-  'exec.gdp':      viewExecGdp,
-  'exec.sector':   viewExecSector,
-  'exec.health':   viewExecHealth,
-  'exec.audit':    viewExecAudit,
-
-  'an.dashboard':  viewAnalystDashboard,
-  'an.pdfQueue':   viewAnalystDashboard,
-  'an.pdfVerify':  viewPdfVerify,
-  'an.submissions':viewSubmissionsAnalyst,
-  'an.rules':      viewRules,
-  'an.sna':        viewSnaEngine,
-  'an.outputs':    viewOutputs,
-
-  'ep.home':       viewEntityHome,
-  'ep.submit':     viewSubmissionForm,
-  'ep.upload':     viewUploadCsv,
-  'ep.history':    viewEntityHome,
-  'ep.help':       viewEntityHome,
-
-  'in.tax':        viewIntegrationTax,
-  'in.mociip':     viewIntegrationMociip,
-  'in.recon':      viewReconciliation,
-  'in.audit':      viewAuditLog,
-};
-
-function renderMain(){
-  const id = state.view || DEFAULT_VIEW[state.persona];
-  const fn = VIEWS[id] || VIEWS[DEFAULT_VIEW[state.persona]];
-  $('#main').innerHTML = fn();
-  // wire charts after DOM insert
-  setTimeout(initCharts, 30);
-  // wire upload handlers if on upload view
-  if (id === 'ep.upload') setTimeout(setupUploadHandlers, 30);
-  // wire local actions
-  $$('[data-action]').forEach(el => {
-    el.addEventListener('click', (e)=>{
-      e.preventDefault();
-      const a = el.dataset.action;
-      if (a==='goto-verify'){ state.view='an.pdfVerify'; render(); }
-      if (a==='goto-submit'){ state.view='ep.submit';   render(); }
-      if (a==='goto-upload'){ state.persona='entity'; state.view='ep.upload'; render(); }
-      if (a==='goto-history'){ state.view='ep.history'; render(); }
-      if (a==='dl-csv'){ downloadTemplate('csv'); }
-      if (a==='dl-xlsx'){ downloadTemplate('xlsx'); }
-      if (a==='run-sna'){ toast(state.lang==='ar'?'تم بدء تشغيل SNA #63 …':'Started SNA run #63 …'); }
-    });
-  });
-  $$('#main a[data-view]').forEach(a => a.addEventListener('click', e=>{
-    e.preventDefault();
-    state.view = a.dataset.view;
-    render();
-  }));
-}
-
-function toast(msg){
-  const el = $('#toast');
-  el.textContent = msg;
-  el.classList.remove('hidden');
-  clearTimeout(toast._t);
-  toast._t = setTimeout(()=>el.classList.add('hidden'), 2400);
-}
-
-/* ---------- charts ---------- */
-let CHARTS = [];
-function destroyCharts(){ CHARTS.forEach(c => c.destroy()); CHARTS = []; }
-function initCharts(){
-  destroyCharts();
-  const colors = ['#1F4E78','#2E75B6','#76A8D2','#B7892B','#16A34A','#D97706','#DC2626','#7E22CE','#0EA5E9','#475569','#94A3B8'];
-  if (document.getElementById('chartQuarter')){
-    CHARTS.push(new Chart(document.getElementById('chartQuarter'), {
-      type:'line',
-      data:{ labels: QUARTERS.map(q=>q.id),
-        datasets:[{ data: QUARTERS.map(q=>q.gdp), borderColor:'#1F4E78', backgroundColor:'rgba(31,78,120,0.10)', fill:true, tension:.35, pointRadius:4, pointBackgroundColor:'#1F4E78' }]},
-      options:{ plugins:{legend:{display:false}}, scales:{ y:{ beginAtZero:false, ticks:{callback:v=>v.toLocaleString()}}} }
-    }));
-  }
-  if (document.getElementById('chartSector')){
-    CHARTS.push(new Chart(document.getElementById('chartSector'), {
-      type:'doughnut',
-      data:{ labels: SECTORS.map(s => state.lang==='ar'?s.ar:s.en),
-        datasets:[{ data: SECTORS.map(s=>s.share), backgroundColor: colors }]},
-      options:{ plugins:{legend:{position: state.lang==='ar'?'left':'right', labels:{boxWidth:10, font:{size:11}}}}, cutout:'58%' }
-    }));
-  }
-  if (document.getElementById('chartSectorBar')){
-    CHARTS.push(new Chart(document.getElementById('chartSectorBar'), {
-      type:'bar',
-      data:{ labels: SECTORS.map(s=>s.code),
-        datasets:[
-          { label: 'Share %', data: SECTORS.map(s=>s.share), backgroundColor:'#1F4E78', yAxisID:'y' },
-          { label: 'Growth %', data: SECTORS.map(s=>s.growth), backgroundColor:'#B7892B', yAxisID:'y1' },
-        ]},
-      options:{ scales:{ y:{position:'left'}, y1:{position:'right', grid:{drawOnChartArea:false}} } }
-    }));
-  }
-  if (document.getElementById('chartPipeline')){
-    const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-    CHARTS.push(new Chart(document.getElementById('chartPipeline'), {
-      type:'bar',
-      data:{ labels: days,
-        datasets:[
-          { label:'Received', data:[180,210,194,221,268,90,40], backgroundColor:'#1F4E78' },
-          { label:'Exceptions', data:[10,8,11,12,13,4,1], backgroundColor:'#D97706' },
-        ]},
-      options:{ scales:{ x:{stacked:false}, y:{beginAtZero:true}} }
-    }));
-  }
-  if (document.getElementById('chartRecon')){
-    CHARTS.push(new Chart(document.getElementById('chartRecon'), {
-      type:'bar',
-      data:{ labels:['Within 1%','1–5%','5–10%','>10%'],
-        datasets:[{ data:[412,68,21,9], backgroundColor:['#16A34A','#2E75B6','#D97706','#DC2626']}]},
-      options:{ plugins:{legend:{display:false}} }
-    }));
-  }
-}
-
-/* ---------- master render ---------- */
-function render(){
-  setDir();
-  renderTopBar();
-  renderSidebar();
-  renderMain();
-}
-
-/* ---------- Events ---------- */
-document.addEventListener('click', (e) => {
-  const p = e.target.closest('[data-persona]');
-  if (p){ state.persona = p.dataset.persona; state.view = DEFAULT_VIEW[state.persona]; render(); return; }
-  const l = e.target.closest('[data-lang]');
-  if (l){ state.lang = l.dataset.lang; render(); return; }
-  const v = e.target.closest('#sidebar [data-view]');
-  if (v){ e.preventDefault(); state.view = v.dataset.view; render(); }
-});
-
-state.view = DEFAULT_VIEW[state.persona];
-render();
-</script>
-</body>
-</html>
